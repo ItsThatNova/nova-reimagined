@@ -43,18 +43,27 @@ float sampleSnowBiome(vec3 playerPos) {
     if (meta.a < 0.5) return 0.0;
 
     float size = pow(2.0, meta.r * 5.0 + 5.0);
+    float halfSize = size * 0.5;
+
+    // Decode player-relative anchor from G and B channels.
+    // Java encodes floorMod(anchorChunkX, 256) and floorMod(anchorChunkZ, 256)
+    // as normalised bytes. We only need the mod-256 value because the shader's
+    // modular arithmetic is periodic with the same 256-chunk period as the texture.
+    ivec2 anchor = ivec2(int(round(meta.g * 255.0)), int(round(meta.b * 255.0)));
 
     vec3 worldPos = playerPos + cameraPosition;
 
     ivec2 chunkCoord  = ivec2(floor(worldPos.xz / 16.0));
-    ivec2 tc          = ivec2(mod(vec2(chunkCoord), size));
+    // Player-relative lookup: offset by anchor then re-centre so the player
+    // anchor maps to texel (halfSize, halfSize) -- matching texXForChunk/texZForChunk.
+    ivec2 tc          = ivec2(mod(vec2(chunkCoord - anchor) + halfSize, size));
     float snowCurrent = texelFetch(snowBiomeMap, tc, 0).r;
 
-    // Sample the 4 cardinal neighbours
-    float snowPX = texelFetch(snowBiomeMap, ivec2(mod(vec2(chunkCoord + ivec2( 1, 0)), size)), 0).r;
-    float snowNX = texelFetch(snowBiomeMap, ivec2(mod(vec2(chunkCoord + ivec2(-1, 0)), size)), 0).r;
-    float snowPZ = texelFetch(snowBiomeMap, ivec2(mod(vec2(chunkCoord + ivec2( 0, 1)), size)), 0).r;
-    float snowNZ = texelFetch(snowBiomeMap, ivec2(mod(vec2(chunkCoord + ivec2( 0,-1)), size)), 0).r;
+    // Sample the 4 cardinal neighbours using the same anchor offset.
+    float snowPX = texelFetch(snowBiomeMap, ivec2(mod(vec2(chunkCoord + ivec2( 1, 0) - anchor) + halfSize, size)), 0).r;
+    float snowNX = texelFetch(snowBiomeMap, ivec2(mod(vec2(chunkCoord + ivec2(-1, 0) - anchor) + halfSize, size)), 0).r;
+    float snowPZ = texelFetch(snowBiomeMap, ivec2(mod(vec2(chunkCoord + ivec2( 0, 1) - anchor) + halfSize, size)), 0).r;
+    float snowNZ = texelFetch(snowBiomeMap, ivec2(mod(vec2(chunkCoord + ivec2( 0,-1) - anchor) + halfSize, size)), 0).r;
 
     float maxNeighbour = max(max(snowPX, snowNX), max(snowPZ, snowNZ));
     if (maxNeighbour <= snowCurrent) return snowCurrent; // no snowy neighbours, skip
@@ -374,7 +383,6 @@ void DoSurfaceSnow(inout vec4 color, inout float smoothnessG, inout float highli
     #ifdef DH_TERRAIN
         // Neutralize the base color toward greyscale before mixing snow to prevent
         // biome grass/dirt tint (greenish-blue in cold biomes) from bleeding through.
-        float baseLuma   = dot(color.rgb, vec3(0.299, 0.587, 0.114));
         vec3 baseNeutral = vec3(0.98, 0.97, 0.96);
         color.rgb = mix(baseNeutral, snowColor + baseNeutral * emission * 0.2, snowFactorM);
     #else
