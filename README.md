@@ -36,7 +36,7 @@ Underwater environments have dedicated colour and brightness controls for day, d
 To make the transition from vanilla render space to Distant Horizons LOD terrain smoothly fade in instead of pop in, LOD fade system with overdraw protection has been implemented and is fully configurable to make it work for your specific needs. This is probably one of the more visually impactful options should you be using Distant Horizons.
 
 ### Distant Horizons LOD Custom Texture Application
-Similar to the snow shader, grass, stone, sand, and a handful of other block types can have their texture paths added to the configuration file so that the shader uses them to better match distant lands to your vanilla draw distance space. Grass specifically has per-season visual options in the settings to allow you to perfectly match colors across all seasons when using Serene Seasons. Exposure and general texture use options available for all blocks included, and the entire system can be disabled if preferred.
+Similar to the snow shader, grass, stone, sand, and a handful of other block types can have their texture paths added to the Nova Reimagined Snow configuration file so that the shader uses them to better match distant lands to your vanilla draw distance space. Grass specifically has per-season visual options in the settings to allow you to perfectly match colors across all seasons when using Serene Seasons. Exposure and general texture use options available for all blocks included, and the entire system can be disabled if preferred.
 
 ### SMAA Anti-Aliasing
 Subpixel Morphological Anti-Aliasing is available alongside TAA, providing sharp edge smoothing with less ghosting on moving geometry than temporal methods alone. SMAA and TAA can be used in combination or independently depending on your preference for sharpness versus stability.
@@ -224,7 +224,10 @@ Original pack and full credits: https://www.complementary.dev
 - Minecraft 1.21.x (Java Edition)
 - [Iris Shaders](https://modrinth.com/mod/iris) 1.6+
 - [Nova Reimagined Snow](https://modrinth.com/mod/nova-reimagined-snow)
+- [Season Cache](https://modrinth.com/mod/season-cache)
+- [Serene Seasons](https://modrinth.com/mod/serene-seasons) (optional, fully supported)
 - [Distant Horizons](https://modrinth.com/mod/distanthorizons) (optional, fully supported)
+- [Serene Seasons X Distant Horizons](https://modrinth.com/mod/serene-seasons-x-distant-horizons) (optional, but highly recommended if using Distant Horizons and Serene Seasons)
 
 ---
 
