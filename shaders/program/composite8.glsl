@@ -1,5 +1,6 @@
 /////////////////////////////////////
-// Complementary Shaders by EminGT //
+// Nova Reimagined by ItsThatNova  //
+// Complementary Base by EminGT    //
 /////////////////////////////////////
 
 // SMAA Pass 1 — Luma Edge Detection

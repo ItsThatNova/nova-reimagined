@@ -31,6 +31,31 @@
     #include "/lib/misc/pixelation.glsl"
 #endif
 
+// ── Weather scalars — precomputed at file scope ───────────────────────────────
+// All inputs (noonFactor, sunVisibility2, thunderFactor, rain/storm slider
+// constants) are either uniforms or file-scope values that are invariant within
+// a frame. Computing them here eliminates the redundant per-invocation mix()
+// chains that previously ran inside DoLighting() on every lit fragment, and
+// removes the duplicate GetThunderFactor() call that also lived there.
+// thunderFactor is already declared at file scope by lightAndAmbientColors.glsl.
+#ifdef OVERWORLD
+    float precompTimedAL = mix(
+        mix(RAIN_NIGHT_AMBIENT_LEVEL,  mix(RAIN_DUSK_AMBIENT_LEVEL,  RAIN_DAY_AMBIENT_LEVEL,  noonFactor), sunVisibility2),
+        mix(STORM_NIGHT_AMBIENT_LEVEL, mix(STORM_DUSK_AMBIENT_LEVEL, STORM_DAY_AMBIENT_LEVEL, noonFactor), sunVisibility2),
+        thunderFactor);
+
+    float precompTimedBL = mix(
+        mix(RAIN_NIGHT_BLOCK_LIGHT,  mix(RAIN_DUSK_BLOCK_LIGHT,  RAIN_DAY_BLOCK_LIGHT,  noonFactor), sunVisibility2),
+        mix(STORM_NIGHT_BLOCK_LIGHT, mix(STORM_DUSK_BLOCK_LIGHT, STORM_DAY_BLOCK_LIGHT, noonFactor), sunVisibility2),
+        thunderFactor);
+
+    float precompTimedLF = mix(
+        mix(RAIN_NIGHT_LIGHT_FOG,  mix(RAIN_DUSK_LIGHT_FOG,  RAIN_DAY_LIGHT_FOG,  noonFactor), sunVisibility2),
+        mix(STORM_NIGHT_LIGHT_FOG, mix(STORM_DUSK_LIGHT_FOG, STORM_DAY_LIGHT_FOG, noonFactor), sunVisibility2),
+        thunderFactor);
+#endif
+// ─────────────────────────────────────────────────────────────────────────────
+
 //Cell Lighting Helpers//
 #ifdef CELL_LIGHTING
 
@@ -196,8 +221,11 @@ void DoLighting(inout vec4 color, inout vec3 shadowMult, vec3 playerPos, vec3 vi
         lightColorMult = GetLightColorMult();
     #endif
 
+    float skyLM = clamp(lightmap.y, 0.0, 1.0);
+
     #ifdef OVERWORLD
-        float skyLightShadowMult = pow2(pow2(lightmapY2));
+        // Softer skylight falloff to reduce the hard daylight-to-cave step.
+        float skyLightShadowMult = pow(skyLM, 3.0);
     #else
         float skyLightShadowMult = 1.0;
     #endif
@@ -273,13 +301,15 @@ void DoLighting(inout vec4 color, inout vec3 shadowMult, vec3 playerPos, vec3 vi
                     #endif
 
                     if (shadowLength > 0.000001) {
-                        #if SHADOW_SMOOTHING == 4 || SHADOW_QUALITY == 0
+                        // CELL_SHADOW_SMOOTHING is SHADOW_SMOOTHING reduced by one level
+                        // when Cell Lighting is active — see common.glsl define handling.
+                        #if CELL_SHADOW_SMOOTHING == 4 || SHADOW_QUALITY == 0
                             float offset = 0.00098;
-                        #elif SHADOW_SMOOTHING == 3
+                        #elif CELL_SHADOW_SMOOTHING == 3
                             float offset = 0.00075;
-                        #elif SHADOW_SMOOTHING == 2
+                        #elif CELL_SHADOW_SMOOTHING == 2
                             float offset = 0.0005;
-                        #elif SHADOW_SMOOTHING == 1
+                        #elif CELL_SHADOW_SMOOTHING == 1
                             float offset = 0.0003;
                         #endif
 
@@ -300,9 +330,14 @@ void DoLighting(inout vec4 color, inout vec3 shadowMult, vec3 playerPos, vec3 vi
                             } else {
                                 float centerFactor = max(glColor.a, lightmapYM);
 
-                                #if defined PERPENDICULAR_TWEAKS && SHADOW_QUALITY >= 2 && !defined DH_TERRAIN
-                                    // Fake Variable Penumbra Shadows
-                                    // Making centerFactor also work in daylight if AO gradient is facing towards sun
+                                // Fake Variable Penumbra Shadows: shifts the shadow sample position
+                                // on upward-facing surfaces based on screen-space AO gradient vs
+                                // sun direction, producing accurate contact shadow penumbra.
+                                // Skipped under Cell Lighting — the smooth penumbra result feeds
+                                // directly into shadow hardening (smoothstep 0.35-0.65) which
+                                // collapses it to a binary step, discarding the sub-pixel variation
+                                // the dFdx/dFdy derivatives were computing.
+                                #if defined PERPENDICULAR_TWEAKS && SHADOW_QUALITY >= 2 && !defined DH_TERRAIN && !defined CELL_LIGHTING
                                     if (geoNdotU > 0.99) {
                                         float dFdxGLCA = dFdx(glColor.a);
                                         float dFdyGLCA = dFdy(glColor.a);
@@ -379,20 +414,38 @@ void DoLighting(inout vec4 color, inout vec3 shadowMult, vec3 playerPos, vec3 vi
                             }
                         #endif
                         
-                        int shadowSampleBooster = int(subsurfaceMode > 0 && lViewPos < 10.0);
-                        #if SHADOW_QUALITY == 0
-                            int shadowSamples = 0; // We don't use SampleTAAFilteredShadow on Shadow Quality 0
-                        #elif SHADOW_QUALITY == 1
+                        // Subsurface booster doubles sample count for close foliage to improve
+                        // soft shadow and SSS quality. With Cell Lighting active, those subtleties
+                        // are quantized into flat bands regardless, so the extra cost earns nothing.
+                        #ifdef CELL_LIGHTING
+                            int shadowSampleBooster = 0;
+                        #else
+                            int shadowSampleBooster = int(subsurfaceMode > 0 && lViewPos < 10.0);
+                        #endif
+                        // CELL_SHADOW_QUALITY is SHADOW_QUALITY reduced by one level when Cell
+                        // Lighting is active — see common.glsl define handling. The PCF result
+                        // is hardened to a near-binary step anyway, so extra samples add cost
+                        // with no representable output benefit.
+                        #if CELL_SHADOW_QUALITY == 0
+                            int shadowSamples = 0;
+                        #elif CELL_SHADOW_QUALITY == 1
                             int shadowSamples = 1 + shadowSampleBooster;
-                        #elif SHADOW_QUALITY == 2 || SHADOW_QUALITY == 3
+                        #elif CELL_SHADOW_QUALITY == 2 || CELL_SHADOW_QUALITY == 3
                             int shadowSamples = 2 + 2 * shadowSampleBooster;
-                        #elif SHADOW_QUALITY == 4
+                        #elif CELL_SHADOW_QUALITY == 4
                             int shadowSamples = 4 + 4 * shadowSampleBooster;
-                        #elif SHADOW_QUALITY == 5
+                        #elif CELL_SHADOW_QUALITY == 5
                             int shadowSamples = 8 + 8 * shadowSampleBooster;
                         #endif
-
-                        shadowMult *= GetShadow(shadowPos, lightmap.y, offset, shadowSamples, leaves);
+                        // The leaves per-sample z-offset creates translucency depth variation
+                        // that cell shadow hardening discards. Force false under cell lighting
+                        // to skip the per-sample conditional and bias computation.
+                        #ifdef CELL_LIGHTING
+                            bool cellLeaves = false;
+                        #else
+                            bool cellLeaves = leaves;
+                        #endif
+                        shadowMult *= GetShadow(shadowPos, lightmap.y, offset, shadowSamples, cellLeaves);
                     }
 
                     float shadowSmooth = 16.0;
@@ -418,7 +471,10 @@ void DoLighting(inout vec4 color, inout vec3 shadowMult, vec3 playerPos, vec3 vi
             #endif
 
             #ifdef CLOUD_SHADOWS
-                shadowMult *= GetCloudShadow(playerPos);
+                #ifndef CELL_LIGHTING
+                    // Standard path: cloud shadow multiplies into shadowMult before hardening.
+                    shadowMult *= GetCloudShadow(playerPos);
+                #endif
             #endif
 
             // Cell Lighting: quantize NdotLM (the geometric diffuse factor) into
@@ -441,6 +497,24 @@ void DoLighting(inout vec4 color, inout vec3 shadowMult, vec3 playerPos, vec3 vi
                 NdotLM = CellQuantize(NdotLM);
             #endif
             shadowMult *= max(NdotLM * shadowTime, 0.0);
+
+            // Cell Lighting cloud shadows: applied to lightColorM after hardening so
+            // the soft cloud shadow gradient isn't collapsed to binary by the hardening
+            // step. Multiplying lightColorM directly dims direct light under clouds on
+            // all lit surfaces consistently, rather than only occasionally flipping a
+            // shadow boundary pixel as the shadowMult path would.
+            #if defined CELL_LIGHTING && defined CLOUD_SHADOWS
+                lightColorM *= GetCloudShadow(playerPos);
+            #endif
+
+            // Cell Lighting shadow floor: prevent the partial-skylight transition zone
+            // from collapsing to total black after quantization and hardening. The
+            // skyLM^2 curve matches the cubic shape of skyLightShadowMult and fades
+            // naturally to zero underground. shadowTime zeroes it at the solar transition
+            // so it doesn't fight the dawn/dusk ambient correctly.
+            #if defined CELL_LIGHTING && defined OVERWORLD
+                shadowMult = max(shadowMult, vec3(pow(skyLM, 2.0) * 0.15 * shadowTime));
+            #endif
         }
         #ifdef GBUFFERS_WATER
             else { // Low Quality Water
@@ -557,14 +631,11 @@ void DoLighting(inout vec4 color, inout vec3 shadowMult, vec3 playerPos, vec3 vi
     // Lighting Tweaks
     #ifdef OVERWORLD
         // Per-slider blend between rain and storm values based on thunderStrength.
-        // At thunderFactor=0 pure rain settings apply; at 1.0 pure storm settings.
-        float thunderFactor = GetThunderFactor();
-
-        // Time-of-day weighted ambient level — blended between rain and storm.
-        float rainTimedAL = mix(RAIN_NIGHT_AMBIENT_LEVEL,  mix(RAIN_DUSK_AMBIENT_LEVEL,  RAIN_DAY_AMBIENT_LEVEL,  noonFactor), sunVisibility2);
-        float stormTimedAL = mix(STORM_NIGHT_AMBIENT_LEVEL, mix(STORM_DUSK_AMBIENT_LEVEL, STORM_DAY_AMBIENT_LEVEL, noonFactor), sunVisibility2);
-        rainTimedAL = mix(rainTimedAL, stormTimedAL, thunderFactor);
-        ambientMult = mix(lightmapYM, pow2(lightmapYM) * lightmapYM, rainFactor * rainTimedAL);
+        // thunderFactor, rainTimedAL, rainTimedBL, rainTimedLF are precomputed at
+        // file scope above DoLighting() — see weather scalar precomputation block.
+        float rainTimedAL = precompTimedAL;
+        float skyAmbient = smoothstep(0.0, 1.0, pow(skyLM, 0.65));
+        ambientMult = max(0.0, mix(skyAmbient, pow(skyAmbient, 3.0), rainFactor * rainTimedAL));
 
         #if SHADOW_QUALITY == -1
             float tweakFactor = 1.0 + 0.6 * (1.0 - pow2(pow2(pow2(noonFactor))));
@@ -580,32 +651,37 @@ void DoLighting(inout vec4 color, inout vec3 shadowMult, vec3 playerPos, vec3 vi
                             (0.5 + 0.2 * sunFactor + 0.8 * noonFactor) * (1.0 - rainFactor * 0.5);
             #else
                 #define AMBIENT_MULT_M (AMBIENT_MULT - 100) * 0.002
-                shadowLightMult = mix(shadowLightMult, vec3(1.0), AMBIENT_MULT_M);
-                lightColorM = mix(lightColorM, GetLuminance(lightColorM) * DoLuminanceCorrection(ambientColorM), (1.0 - shadowMultFloat) * AMBIENT_MULT_M);
+                // Scale injection by lightmapYM so above-ground sky ambient fill
+                // fades to zero as sky light reaches zero (caves, enclosed spaces).
+                // Fragments under a hole in the ceiling retain partial influence
+                // proportional to how much sky light actually reaches them.
+                // Also attenuated by rainFactor (same 0.5 factor as the < 100 branch)
+                // because lightColorM is now derived from the brighter clear-weather
+                // baseline during rain — without attenuation the shadow injection
+                // overwhelms AMBIENT_LEVEL's ability to darken shadowed rain surfaces.
+                float ambientMultSkyGate = AMBIENT_MULT_M * skyAmbient * (1.0 - rainFactor * 0.5);
+                shadowLightMult = mix(shadowLightMult, vec3(1.0), ambientMultSkyGate);
+                lightColorM = mix(lightColorM, GetLuminance(lightColorM) * DoLuminanceCorrection(ambientColorM), (1.0 - shadowMultFloat) * ambientMultSkyGate);
             #endif
         #endif
 
         if (isEyeInWater != 1) {
-            // Time-of-day weighted block light reach — blended between rain and storm.
-            float rainTimedBL  = mix(RAIN_NIGHT_BLOCK_LIGHT,  mix(RAIN_DUSK_BLOCK_LIGHT,  RAIN_DAY_BLOCK_LIGHT,  noonFactor), sunVisibility2);
-            float stormTimedBL = mix(STORM_NIGHT_BLOCK_LIGHT, mix(STORM_DUSK_BLOCK_LIGHT, STORM_DAY_BLOCK_LIGHT, noonFactor), sunVisibility2);
-            float rainTimedBL_final = mix(rainTimedBL, stormTimedBL, thunderFactor);
+            // Time-of-day weighted block light reach — precomputed at file scope.
+            float rainTimedBL_final = precompTimedBL;
             float lxFactor = (sunVisibility2 * 0.4 + (0.6 - 0.6 * pow2(invNoonFactor))) * (6.0 - 5.0 * rainFactor * rainTimedBL_final);
             lxFactor *= lightmapY2 + lightmapY2 * 2.0 * pow2(shadowMultFloat);
             lxFactor = max0(lxFactor - emission * 1000000.0);
             blockLighting *= pow(lightmapXM / 60.0 + 0.001, 0.09 * lxFactor);
 
-            // Less light in the distance / more light closer to the camera during rain or night to simulate thicker fog
-            // Time-of-day weighted light fog — blended between rain and storm.
-            float rainLFBase   = mix(RAIN_NIGHT_LIGHT_FOG,  mix(RAIN_DUSK_LIGHT_FOG,  RAIN_DAY_LIGHT_FOG,  noonFactor), sunVisibility2);
-            float stormLFBase  = mix(STORM_NIGHT_LIGHT_FOG, mix(STORM_DUSK_LIGHT_FOG, STORM_DAY_LIGHT_FOG, noonFactor), sunVisibility2);
-            float rainTimedLF  = mix(rainLFBase, stormLFBase, thunderFactor);
+            // Time-of-day weighted light fog — precomputed at file scope.
+            float rainTimedLF = precompTimedLF;
             float rainLF = rainFactor * rainTimedLF;
-            // Distance-based near/far contrast (atmospheric scattering simulation)
+            // Distance-based near/far contrast (atmospheric scattering simulation).
+            // globalDim was removed — intensity sliders in lightAndAmbientColors.glsl
+            // now own all rain/storm brightness reduction. Keeping globalDim on top
+            // would make the intensity sliders deliver less than their labelled value.
             float distFog = max0(96.0 - lViewPos) * (0.002 * (1.0 - sunVisibility2) + 0.001 * rainLF);
-            // Global light reduction — 25% at full rain with slider at 1.0
-            float globalDim = 0.25 * rainLF;
-            float lightFogTweaks = max(0.5, 1.0 + distFog - globalDim);
+            float lightFogTweaks = max(0.5, 1.0 + distFog);
             ambientMult *= lightFogTweaks;
             lightColorM *= lightFogTweaks;
         }
@@ -731,13 +807,16 @@ void DoLighting(inout vec4 color, inout vec3 shadowMult, vec3 playerPos, vec3 vi
     // Light Highlight
     vec3 lightHighlight = vec3(0.0);
     #ifdef LIGHT_HIGHLIGHT
-        float specularHighlight = GGX(normalM, nViewPos, lightVec, NdotLmax0, smoothnessG);
-
-        specularHighlight *= highlightMult;
-
-        // Cell Lighting -- replace GGX with style-matched specular response.
-        #ifdef CELL_LIGHTING
-            specularHighlight = CellSpecular(specularHighlight);
+        // When Cell Lighting specular is off, GGX output is immediately zeroed by
+        // CellSpecular() — skip the computation entirely rather than paying for it.
+        #if defined CELL_LIGHTING && CELL_LIGHTING_SPECULAR == 0
+            float specularHighlight = 0.0;
+        #else
+            float specularHighlight = GGX(normalM, nViewPos, lightVec, NdotLmax0, smoothnessG);
+            specularHighlight *= highlightMult;
+            #ifdef CELL_LIGHTING
+                specularHighlight = CellSpecular(specularHighlight);
+            #endif
         #endif
 
         lightHighlight = isEyeInWater != 1 ? shadowMult : pow(shadowMult, vec3(0.25)) * 0.35;
@@ -752,12 +831,65 @@ void DoLighting(inout vec4 color, inout vec3 shadowMult, vec3 playerPos, vec3 vi
     #endif
 
     // Mix Colors
+    // In enclosed spaces (low lightmapYM) directional shading is physically wrong —
+    // torch light is omnidirectional and the lightmap already encodes its falloff.
+    // The shader's directional penalty stacks on top and blacks out ceiling surfaces.
+    // Blend cellDirShade toward 1.0 as sky light drops so ceilings and shadowed
+    // faces receive torch contribution proportionally. Full strength in open sky.
+    float enclosedFactor = 1.0 - lightmapYM;
     #ifdef CELL_LIGHTING
         float cellDirShade = mix(1.0, directionShade, CELL_DIRECTIONAL_SHADING_I);
     #else
         float cellDirShade = directionShade;
     #endif
-    vec3 finalDiffuse = pow2(cellDirShade * vanillaAO) * (blockLighting + pow2(sceneLighting) + minLighting) + pow2(emission);
+    cellDirShade = mix(cellDirShade, 1.0, enclosedFactor * 0.6);
+
+    #ifdef OVERWORLD
+        // The stock path squares sceneLighting, which crushes midtones right where
+        // cave mouths live. Blend some linear energy back only in the partial-skylight
+        // band so the transition reads more gradually without flattening full daylight
+        // or brightening deep caves.
+        // Gate by sunVisibility2: the effect softens the harsh skylight→no-skylight
+        // boundary, which only exists when there IS strong directional sky fill.
+        // At night it produces a visible blue ring at the cave mouth against the
+        // dark sky — zeroing it here eliminates the artifact without affecting daytime.
+        float caveTransitionLM = smoothstep(0.0, 0.28, lightmapYM) * (1.0 - smoothstep(0.45, 0.92, lightmapYM)) * sunVisibility2;
+        // In enclosed spaces, soften the pow2 energy curve toward pow(1.4) so
+        // torch-lit midtones aren't crushed into near-black. At full sky exposure
+        // the curve stays at pow2 for correct open-air behaviour. The 0.7 cap means
+        // even pitch-black enclosure only softens to ~pow(1.58), preserving depth.
+        float energyExp = mix(2.0, 1.4, enclosedFactor * 0.7);
+        vec3 sceneLightingEnergy = mix(
+            pow(max(sceneLighting, vec3(0.0)), vec3(energyExp)),
+            sceneLighting * (0.65 + 0.35 * max0(dot(geoNormal, upVec))),
+            caveTransitionLM * 0.85
+        );
+        minLighting += ambientColorM * caveTransitionLM * 0.15;
+    #else
+        vec3 sceneLightingEnergy = pow2(sceneLighting);
+    #endif
+
+    // In enclosed spaces, block light is the dominant — often only — light source.
+    // The shared pow2(cellDirShade * vanillaAO) premultiplier was designed for
+    // open-sky scenes where sky ambient provides a base that block light works
+    // against. Underground, that base collapses to zero and the same geometric
+    // penalty crushes torch light on ceilings and corners where it should read
+    // as illuminated. Giving block light its own premultiplier that relaxes
+    // toward 1.0 as enclosure increases lets torches fill their space naturally
+    // while sky-lit scenes are completely unaffected (enclosedFactor = 0 in open air).
+    //
+    // blockDirShade: relax the directional penalty further for block light than
+    // we do for the sky terms. Ceiling faces (NdotU = -1 → directionShade = 0.5)
+    // get pulled strongly toward neutral so torch light reads on them.
+    float blockDirShade = mix(cellDirShade, 1.0, enclosedFactor * 0.55);
+    // blockAOShade: relax vanillaAO penalty in enclosed spaces. Corners and wall
+    // bases that vanilla AO darkens heavily should still receive torch fill.
+    float blockAOShade = mix(vanillaAO, 1.0, enclosedFactor * 0.4);
+
+    vec3 finalDiffuse =
+        pow2(blockDirShade * blockAOShade)   * blockLighting +
+        pow2(cellDirShade  * vanillaAO)      * (sceneLightingEnergy + minLighting) +
+        pow2(emission);
     finalDiffuse = sqrt(max(finalDiffuse, vec3(0.0))); // sqrt() for a bit more realistic light mix, max() to prevent NaNs
 
     // Apply Lighting

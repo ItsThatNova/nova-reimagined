@@ -1,5 +1,6 @@
 /////////////////////////////////////
-// Complementary Shaders by EminGT //
+// Nova Reimagined by ItsThatNova  //
+// Complementary Base by EminGT    //
 /////////////////////////////////////
 
 //Common//
@@ -15,7 +16,9 @@ noperspective in vec2 texCoord;
 #endif
 
 //Pipeline Constants//
-const bool colortex0MipmapEnabled = true;
+#if BLOOM_ENABLED == 1
+    const bool colortex0MipmapEnabled = true;
+#endif
 
 //Common Variables//
 float weight[7] = float[7](1.0, 6.0, 15.0, 20.0, 15.0, 6.0, 1.0);

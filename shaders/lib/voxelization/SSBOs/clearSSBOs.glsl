@@ -8,9 +8,9 @@
 #include "/lib/voxelization/SSBOs/wsrLodBuffer.glsl"
 
 #if COLORED_LIGHTING < 512
-    const ivec3 sceneVoxelVolumeSize = ivec3(COLORED_LIGHTING_INTERNAL, 64, COLORED_LIGHTING_INTERNAL);
+    const ivec3 sceneVoxelVolumeSize = ivec3(WSR_GRID_DIM, 64, WSR_GRID_DIM);
 #else
-    const ivec3 sceneVoxelVolumeSize = ivec3(512, 64, 512);
+    const ivec3 sceneVoxelVolumeSize = ivec3(WSR_GRID_DIM, 64, WSR_GRID_DIM);
 #endif
 
 void clearSSBOs() {

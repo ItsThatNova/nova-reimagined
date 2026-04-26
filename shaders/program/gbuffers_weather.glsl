@@ -1,5 +1,6 @@
 /////////////////////////////////////
-// Complementary Shaders by EminGT //
+// Nova Reimagined by ItsThatNova  //
+// Complementary Base by EminGT    //
 /////////////////////////////////////
 
 //Common//
@@ -53,6 +54,23 @@ void main() {
     #ifdef PBR_REFLECTIONS
         /* DRAWBUFFERS:04 */
         gl_FragData[1] = vec4(0);
+    #endif
+    #ifdef IPBR
+        // Write to colortex6 to prevent the IPBR deferred pass from applying terrain
+        // material properties (smoothness, reflections, SSAO) to weather particles.
+        // smoothnessD=0 zeros fresnelM so no reflections are applied.
+        // materialMask=251/255 signals the "No SSAO" path in deferredMaterials.glsl.
+        // skyLightFactor=0 keeps chunkFade at 1.0 (no fade for weather).
+        #ifdef PBR_REFLECTIONS
+            /* DRAWBUFFERS:046 */
+            gl_FragData[0] = color;
+            gl_FragData[1] = vec4(0.0); // colortex4: clear normal
+            gl_FragData[2] = vec4(0.0, 251.0 / 255.0, 0.0, 1.0); // colortex6
+        #else
+            /* DRAWBUFFERS:06 */
+            gl_FragData[0] = color;
+            gl_FragData[1] = vec4(0.0, 251.0 / 255.0, 0.0, 1.0); // colortex6
+        #endif
     #endif
 }
 

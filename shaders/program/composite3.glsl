@@ -1,5 +1,6 @@
 /////////////////////////////////////
-// Complementary Shaders by EminGT //
+// Nova Reimagined by ItsThatNova  //
+// Complementary Base by EminGT    //
 /////////////////////////////////////
 
 //Common//
@@ -144,7 +145,7 @@ void main() {
             lViewPos = min(lViewPos, length(viewPosDH.xyz));
         #endif
 
-        DoWorldBlur(color, z1, lViewPos);
+        // World blur moved to a post-TAA pass for better temporal stability on distant terrain and foliage.
 
         #ifdef BLOOM_FOG_COMPOSITE3
             color *= GetBloomFog(lViewPos); // Reminder: Bloom Fog can move between composite1-3

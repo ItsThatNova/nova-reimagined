@@ -1,5 +1,6 @@
 /////////////////////////////////////
-// Complementary Shaders by EminGT //
+// Nova Reimagined by ItsThatNova  //
+// Complementary Base by EminGT    //
 /////////////////////////////////////
 
 //Common//
@@ -51,6 +52,10 @@ in vec4 glColorRaw;
     #else
         const float voxelDistance = 64.0;
     #endif
+#elif WORLD_SPACE_REFLECTIONS_INTERNAL > 0
+    // WSR-only: no colored lighting chunk fade, but set a nominal voxelDistance
+    // so any code referencing it compiles cleanly.
+    const float voxelDistance = 64.0;
 #endif
 
 //Common Variables//

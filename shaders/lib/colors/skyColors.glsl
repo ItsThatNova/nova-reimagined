@@ -2,11 +2,21 @@
     #define INCLUDE_SKY_COLORS
 
     #ifdef OVERWORLD
-        vec3 skyColorSqrt = sqrt(skyColor);
+        // Biome sky tint strength. 1.0 preserves vanilla sky tinting. 0.0 now means
+        // no biome sky influence at all: all biomes collapse to the same neutral base
+        // sky, removing both hue shift and biome-dependent brightening. >1.0 amplifies
+        // deviation from that neutral baseline. Clamp to avoid negative channels when
+        // extrapolating above 1.0.
+        vec3 neutralSkySqrt = vec3(0.63, 0.67, 0.73);
+        vec3 neutralSky = neutralSkySqrt * neutralSkySqrt;
+        vec3 skyColorRaw = max(skyColor, vec3(0.0));
+        vec3 skyColorSqrtRaw = sqrt(skyColorRaw);
+        vec3 skyColorSqrt = max(mix(neutralSkySqrt, skyColorSqrtRaw, BIOME_CLEAR_SKY_I), vec3(0.0));
+        vec3 skyColorTinted = max(mix(neutralSky, skyColorRaw, BIOME_CLEAR_SKY_I), vec3(0.0));
         // Doing these things because vanilla skyColor gets to 0 during a thunderstorm
         float invRainStrength2 = (1.0 - rainStrength) * (1.0 - rainStrength);
         vec3 skyColorM = mix(max(skyColorSqrt, vec3(0.63, 0.67, 0.73)), skyColorSqrt, invRainStrength2);
-        vec3 skyColorM2 = mix(max(skyColor, sunFactor * vec3(0.265, 0.295, 0.35)), skyColor, invRainStrength2);
+        vec3 skyColorM2 = mix(max(skyColorTinted, sunFactor * vec3(0.265, 0.295, 0.35)), skyColorTinted, invRainStrength2);
 
         // Biome-specific sky colour shifts — always active, scaled by BIOME_WEATHER_COLOR_I.
         vec3 nmscSnowM = inSnowy * vec3(-0.1, 0.3, 0.6)   * BIOME_WEATHER_COLOR_I;
@@ -34,7 +44,7 @@
         vec3 dayMiddleSkyColor = mix(noonMiddleSkyColor, sunsetMiddleSkyColor, invNoonFactor2);
         vec3 dayDownSkyColor   = mix(noonDownSkyColor, sunsetDownSkyColor, invNoonFactor2);
 
-        vec3 nightColFactor      = 0.9 * vec3(0.07, 0.14, 0.24) * (1.0 - 0.5 * rainFactor) + skyColor;
+        vec3 nightColFactor      = 0.9 * vec3(0.07, 0.14, 0.24) * (1.0 - 0.5 * rainFactor) + skyColorTinted;
         vec3 nightUpSkyColor     = pow(nightColFactor, vec3(0.90)) * 0.45;
         vec3 nightMiddleSkyColor = sqrt(nightUpSkyColor) * 0.65;
         vec3 nightDownSkyColor   = nightMiddleSkyColor * vec3(0.82, 0.82, 0.88);

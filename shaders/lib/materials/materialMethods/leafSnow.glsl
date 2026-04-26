@@ -1,5 +1,6 @@
 /////////////////////////////////////
-// Complementary Shaders by EminGT //
+// Nova Reimagined by ItsThatNova  //
+// Complementary Base by EminGT    //
 /////////////////////////////////////
 
 // Weather-Reactive Surface Snow
@@ -40,16 +41,21 @@ uniform sampler2D snowTex4;
  */
 float sampleSnowBiome(vec3 playerPos) {
     vec4 meta = texelFetch(snowBiomeMeta, ivec2(0), 0);
-    if (meta.a < 0.5) return 0.0;
+    int metaA = int(round(meta.a * 255.0));
+    if ((metaA & 0x80) == 0) return 0.0;  // active flag is bit 7
 
-    float size = pow(2.0, meta.r * 5.0 + 5.0);
+    float size = pow(2.0, meta.r * 6.0 + 5.0);
     float halfSize = size * 0.5;
 
-    // Decode player-relative anchor from G and B channels.
-    // Java encodes floorMod(anchorChunkX, 256) and floorMod(anchorChunkZ, 256)
-    // as normalised bytes. We only need the mod-256 value because the shader's
-    // modular arithmetic is periodic with the same 256-chunk period as the texture.
-    ivec2 anchor = ivec2(int(round(meta.g * 255.0)), int(round(meta.b * 255.0)));
+    // Decode 11-bit anchor from G (low 8 bits) + A bits 4-6 (high 3 bits for X)
+    // and B (low 8 bits) + A bits 1-3 (high 3 bits for Z).
+    // This gives mod-2048 precision, required for textures larger than 256 chunks.
+    int anchorXLow = int(round(meta.g * 255.0));
+    int anchorZLow = int(round(meta.b * 255.0));
+    int anchorXHigh = (metaA >> 4) & 0x7;
+    int anchorZHigh = (metaA >> 1) & 0x7;
+    ivec2 anchor = ivec2(anchorXHigh * 256 + anchorXLow,
+                         anchorZHigh * 256 + anchorZLow);
 
     vec3 worldPos = playerPos + cameraPosition;
 
@@ -268,6 +274,10 @@ void DoSurfaceSnow(inout vec4 color, inout float smoothnessG, inout float highli
     // Snow driver: mod texture for accurate per-chunk biome boundaries.
     // Returns 0.0 if mod not active, so no snow draws without the mod.
     float snowDriver = sampleSnowBiome(playerPos);
+    // Short-circuit for the common case: mod not installed (snowDriver == 0.0)
+    // or fragment is in a non-snowy biome. Skips all geometry gating, noise
+    // reads, and texture sampling that would produce no visible result anyway.
+    if (snowDriver <= 0.0001) return;
 
     // Flat snowMinNdotU for leaves so all leaf colours are treated equally
     float snowMinNdotULocal = snowMinNdotU;

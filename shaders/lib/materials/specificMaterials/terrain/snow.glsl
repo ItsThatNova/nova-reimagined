@@ -1,7 +1,6 @@
-smoothnessG = (1.0 - pow(color.g, 64.0) * 0.3) * 0.4;
-highlightMult = 2.0;
-
-smoothnessD = smoothnessG;
+smoothnessG = 0.2;
+highlightMult = 1.0;
+smoothnessD = 0.05;
 
 #ifdef GBUFFERS_TERRAIN
     DoBrightBlockTweaks(color.rgb, 0.5, shadowMult, highlightMult);

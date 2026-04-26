@@ -15,7 +15,9 @@
 #endif
 
 #if WORLD_SPACE_REFLECTIONS_INTERNAL > 0 && defined COMPOSITE
-    #include "/lib/voxelization/lightVoxelization.glsl"
+    #if COLORED_LIGHTING_INTERNAL > 0
+        #include "/lib/voxelization/lightVoxelization.glsl"
+    #endif
     #include "/lib/materials/materialMethods/worldSpaceRef.glsl"
 #endif
 
@@ -59,11 +61,6 @@ vec4 GetReflection(vec3 normalM, vec3 viewPos, vec3 nViewPos, vec3 playerPos, fl
     #if WORLD_SPACE_REFLECTIONS_INTERNAL > 0 && defined COMPOSITE && WATER_REFLECT_QUALITY >= 1
         // In COMPOSITE for translucents we just need to return WSR and that's it
         if (z0 != z1) {
-            /*vec4 reflection;
-            AddBackgroundReflection(reflection, color, playerPos, normalM, normalMR, nViewPos, nViewPosR,
-                                    shadowMult, RVdotU, RVdotS, z0, dither, skyLightFactor, smoothness, highlightMult);
-
-            return reflection;*/
             vec4 reflection = getWSR(playerPos, normalMR, nViewPosR, RVdotU, RVdotS, z0, dither);
             refDist = length(playerPos - wsrHitPos);
             return reflection;
@@ -82,10 +79,8 @@ vec4 GetReflection(vec3 normalM, vec3 viewPos, vec3 nViewPos, vec3 playerPos, fl
             #else
                 vec3 vector = nViewPosR;
             #endif
-            //vector = normalize(vector - 0.5 * (1.0 - smoothness) * (1.0 - fresnel) * normalMR); // reflection anisotropy test
-            //vector = normalize(vector - 0.075 * dither * (1.0 - pow2(pow2(fresnel))) * normalMR);
+
             vector *= 0.5;
-            vec3 vectorBase = vector;
             vec3 viewPosRT = viewPos + vector;
             vec3 tvector = vector;
 
@@ -161,7 +156,6 @@ vec4 GetReflection(vec3 normalM, vec3 viewPos, vec3 nViewPos, vec3 playerPos, fl
                         float reflectionPrevAlpha = reflection.a;
                         DoFog(reflection, skyFade, lViewPosRT, ViewToPlayer(rfragpos.xyz), RVdotU, RVdotS, dither, true, lViewPos);
                         reflection.a = reflectionPrevAlpha;
-                        //reflection.a *= 1.0 - skyFade;
                     #endif
 
                     edgeFactor.x = pow2(edgeFactor.x);

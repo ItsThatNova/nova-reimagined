@@ -47,9 +47,9 @@ option.info7=
 value.info7.0=
 option.info7.comment=
 
-option.info8=How to join the community
+option.info8=How to find Nova Reimagined
 value.info8.0=
-option.info8.comment=Nova Reimagined is a modified pack by ItsThatNova, built on Complementary Reimagined by EminGT. For the original pack and community, visit www.complementary.dev
+option.info8.comment=Nova Reimagined is a modified shader pack by ItsThatNova, built on Complementary Reimagined by EminGT. Find the project and updates at github.com/ItsThatNova. For the upstream Complementary pack, visit www.complementary.dev
 
 option.info9=How to support Nova Reimagined
 value.info9.0=
@@ -327,20 +327,26 @@ value.ANISOTROPIC_FILTER.8=§e8x
 value.ANISOTROPIC_FILTER.16=§4§l16x
 
 option.COLORED_LIGHTING=Advanced Color Tracing §e[*]§r
-option.COLORED_LIGHTING.comment=Uses voxelization and floodfill lighting to add color to blocklight, alongside introducing some new lights. §e[*]§r This feature only works on Iris and supported platforms. §e[*]§r This setting will be disabled if "Real-Time Shadows" is OFF. §a[+]§r The Advanced Color Tracing system also enables some other features which you can individually enable/disable in the "Other" -> "ACT Features" menu. §c[-]§r High chunk values for this effect impact performance way more than expected, each increment can cost more than twice the performance of the previous tier. §c[-]§r Colored lighting can produce some light color leaking issues when dealing with non-full blocks or modded blocks.
-value.COLORED_LIGHTING.0=§aOFF
+option.COLORED_LIGHTING.comment=Voxelization + floodfill lighting that adds colour to blocklight and enables coloured candles, portal effects, and connected glass. §e[*]§r Iris only. Disabled if Real-Time Shadows is OFF. §e[*]§r When WSR is also enabled, ACT's chunk distance applies to both (WSR slider is ignored). §c[-]§r Each step up roughly doubles floodfill compute cost — 20+ chunks is heavy, 24 is very heavy. §c[-]§r Can produce light-colour leaking with non-full or modded blocks. §e[Default: Off]§r
+value.COLORED_LIGHTING.0=§aOff
 value.COLORED_LIGHTING.128=§c4 Chunks
 value.COLORED_LIGHTING.192=§c6 Chunks
 value.COLORED_LIGHTING.256=§4§l8 Chunks
+value.COLORED_LIGHTING.320=§4§l10 Chunks
 value.COLORED_LIGHTING.384=§4§l12 Chunks
 value.COLORED_LIGHTING.512=§4§l§n§o16 Chunks
+value.COLORED_LIGHTING.640=§4§l§n§o20 Chunks §r§c[-]
 value.COLORED_LIGHTING.768=§4§l§n§o24 Chunks §r§c[-]
-value.COLORED_LIGHTING.1024=§4§k-§r§4§l§n§o32 Chunks§r§4§k- §r§c[-]
 
 option.WORLD_SPACE_REFLECTIONS=World-Space Reflections §e[*]§r
-option.WORLD_SPACE_REFLECTIONS.comment=Calculates reflections in world-space rather than screen-space. §e[*]§r This feature only works if Advanced Color Tracing is on in Performance Settings and your system supports it. §e[*]§r The maximum distance of this effect depends on the Advanced Color Tracing distance, but it is internally capped at 16 chunks for technical reasons. §c[-]§r This effect can severely impact performance especially with higher Advanced Color Tracing distances. §c[-]§r World-space reflections can have several types of issues with mods or resource packs.
-value.WORLD_SPACE_REFLECTIONS.-1=§aOFF
-value.WORLD_SPACE_REFLECTIONS.1=§4§l§n§oON
+option.WORLD_SPACE_REFLECTIONS.comment=Voxel DDA ray-march reflections. §e[*]§r Works independently of Advanced Color Tracing. In WSR-only mode (ACT off) only the scene voxelization runs — the expensive floodfill compute is skipped entirely, giving a major performance saving. When ACT is also enabled, ACT's distance is used for both (WSR distance slider is ignored). WSR-only max is 16 chunks; for 20+ chunks enable ACT as well. §c[-]§r Can have issues with some mods or resource packs. §e[Default: 0]§r
+value.WORLD_SPACE_REFLECTIONS.0=§aOff
+value.WORLD_SPACE_REFLECTIONS.128=4 Chunks
+value.WORLD_SPACE_REFLECTIONS.192=6 Chunks
+value.WORLD_SPACE_REFLECTIONS.256=8 Chunks
+value.WORLD_SPACE_REFLECTIONS.320=10 Chunks
+value.WORLD_SPACE_REFLECTIONS.384=12 Chunks
+value.WORLD_SPACE_REFLECTIONS.512=16 Chunks
 
 option.WORLD_SPACE_REF_MODE=WSR Mode §e[*]§r
 option.WORLD_SPACE_REF_MODE.comment=Determines the operation mode of world-space reflections. §e[*]§r The "WSR Only" mode is good for eliminating all screen-space reflection artifacts as it only shows the world-space reflections, but the "WSR + SSR" mode is better for getting more total detail in the reflections as screen-space reflections have access to all the details that are on the screen without being limited to blocks or a set distance.
@@ -378,8 +384,36 @@ option.ATM_FOG_DISTANCE.comment=Adjusts the distance from the camera that the at
 option.ATM_FOG_ALTITUDE=Atmospheric Fog Altitude
 option.ATM_FOG_ALTITUDE.comment=Determines the altitude that the atmospheric fog appears the most prominently.
 
+screen.ATM_FOG_SETTINGS=Atmospheric Fog
+screen.ATM_FOG_SETTINGS.comment=Controls the broad sky-toned atmospheric haze that builds with distance and altitude.
+
+screen.GROUND_FOG_SETTINGS=Ground Fog
+screen.GROUND_FOG_SETTINGS.comment=A separate exponential height-fog layer concentrated near the ground. Analytically integrated along the view ray, so horizontal rays through the fog band accumulate far more density than rays angled upward — creating distinct readable depth planes. Disabled by default (Density = 0).
+
+option.GROUND_FOG_DENSITY=Ground Fog Density
+option.GROUND_FOG_DENSITY.comment=Overall strength of the ground fog layer. At 0 the layer is completely disabled and compiles away. At 100 a horizontal ray through the fog band becomes moderately hazy at around 300 blocks. §e[Default: 0]§r
+
+option.GROUND_FOG_DISTANCE=Ground Fog Distance
+option.GROUND_FOG_DISTANCE.comment=Controls how far the ground fog reaches before becoming fully opaque. Lower values compress the fog closer to the camera — useful for a tight low-lying mist that fades quickly with distance. Higher values spread it further, letting it layer more gradually against the upper atmospheric fog. At 100 the default reach applies. §e[Default: 100]§r
+
+option.GROUND_FOG_START=Ground Fog Start Distance
+option.GROUND_FOG_START.comment=How many blocks from the camera before the ground fog begins to appear. At 0 the fog is present right up to the near plane (default behaviour). Raising this pushes the fog band away from the player — useful for preventing it from filling the foreground and obscuring nearby blocks. The transition is smooth (smoothstep), so there is no hard edge at the cutoff. §e[Default: 0]§r
+
+option.GROUND_FOG_HEIGHT=Ground Fog Height
+option.GROUND_FOG_HEIGHT.comment=The world altitude below which ground fog density is at its maximum. Above this point density falls off exponentially — controlled by Scale Height. Set to or just above your typical ground level for a classic valley mist effect. §e[Default: 64]§r
+
+option.GROUND_FOG_SCALE_H=Ground Fog Scale Height
+option.GROUND_FOG_SCALE_H.comment=How quickly the ground fog thins above the fog height. Smaller values produce a tighter, more clearly defined band that hugs the ground — creating more visually distinct depth planes. Larger values spread the layer upward and blend it more gradually into the upper atmosphere. §e[Default: 16]§r
+
+option.GROUND_FOG_WARMTH=Ground Fog Warmth
+option.GROUND_FOG_WARMTH.comment=Blends the ground fog colour between the sky-toned atmospheric colour (0) and a slightly warm neutral horizon tone (100). Since the upper atmospheric layer is already sky-blue, a warmer ground layer gives the eye an additional colour-based depth cue. §e[Default: 50]§r
+
 option.CAVE_FOG=Cave Fog
 option.CAVE_FOG.comment=Enables extra fog in deep underground areas.
+option.CAVE_FOG_I=Cave Fog Intensity
+option.CAVE_FOG_I.comment=Controls the density of cave fog.
+option.CAVE_FOG_B=Cave Fog Brightness
+option.CAVE_FOG_B.comment=Controls the brightness of the cave fog color. Higher values make the fog lift more visible in dark areas. §e[*]§r Also affected by the \"Brightness\" slider in Video Settings.
 
 option.LIGHTSHAFT_BEHAVIOUR=Light Shaft Mode
 option.LIGHTSHAFT_BEHAVIOUR.comment=Determines the behaviour of light shafts. §a[+]§r Scene Aware Light Shafts automatically transition between regular and extreme modes to provide the best results. §c[-]§r Extreme mode is not recommended for general gameplay, and it can severely impact performance.
@@ -684,10 +718,16 @@ option.RAIN_DAY_GLARE_DESAT=Sun/Moon Glare Desaturation
 option.RAIN_DAY_GLARE_DESAT.comment=How much the sun or moon glare desaturates toward grey during daytime rain. At 0.0 no change. At 1.0 full original desaturation. Default is 1.0.
 option.RAIN_DAY_ATM_FOG=Atmospheric Fog Density
 option.RAIN_DAY_ATM_FOG.comment=Adds extra atmospheric fog during daytime rain that reduces visibility distance. At 0.0 no extra fog (original Style 1). At 1.0 full extra fog (original Style 2). Default is 0.0.
+
+option.RAIN_DAY_GROUND_FOG=Ground Fog Density
+option.RAIN_DAY_GROUND_FOG.comment=Ground fog density during daytime rain. Overrides the base Ground Fog Density setting — this value fully replaces it during rain rather than adding on top. Set to match your clear-weather density to keep it consistent, or raise it to thicken the layer during rain. §e[Default: 0]§r
+
+option.RAIN_DAY_SKY_BRIGHTNESS=Sky Brightness
+option.RAIN_DAY_SKY_BRIGHTNESS.comment=Sky brightness during daytime rain. Replaces the per-time-of-day clear-weather sky brightness — the two are blended by rainFactor, so you have full independent control. Mirrors the same pattern as the clear-weather Day/Dusk/Night brightness sliders. §e[Default: 0.65]§r
 option.RAIN_DAY_LIGHT_INTENSITY=Direct Light Intensity
-option.RAIN_DAY_LIGHT_INTENSITY.comment=Scales the brightness of direct sunlight during daytime precipitation. At 0.0 no direct light from the sun. At 1.0 unchanged. Default is 1.0.
+option.RAIN_DAY_LIGHT_INTENSITY.comment=Scales direct sunlight during daytime rain relative to clear-weather levels. 1.0 = same as clear weather. Lower values dim the sun; 0.7 is a reasonable starting point for overcast rain.
 option.RAIN_DAY_AMBIENT_INTENSITY=Ambient Light Intensity
-option.RAIN_DAY_AMBIENT_INTENSITY.comment=Scales the brightness of ambient (sky) light during daytime precipitation. At 0.0 no ambient light contribution. At 1.0 unchanged. Default is 1.0.
+option.RAIN_DAY_AMBIENT_INTENSITY.comment=Scales ambient (sky fill) light during daytime rain relative to clear-weather levels. 1.0 = same as clear weather. Ambient drops less than direct under overcast; 0.85-0.90 is a reasonable range.
 
 option.RAIN_DUSK_AMBIENT_LEVEL=Ambient Level
 option.RAIN_DUSK_AMBIENT_LEVEL.comment=How much rain darkens surfaces not in direct sky view during dawn and dusk. Default is 1.0.
@@ -703,10 +743,16 @@ option.RAIN_DUSK_GLARE_DESAT=Sun/Moon Glare Desaturation
 option.RAIN_DUSK_GLARE_DESAT.comment=Sun/moon glare desaturation during dawn/dusk rain. Default is 1.0.
 option.RAIN_DUSK_ATM_FOG=Atmospheric Fog Density
 option.RAIN_DUSK_ATM_FOG.comment=Extra atmospheric fog during dawn/dusk rain. Default is 0.0.
+
+option.RAIN_DUSK_GROUND_FOG=Ground Fog Density
+option.RAIN_DUSK_GROUND_FOG.comment=Ground fog density during dawn/dusk rain. Overrides (does not stack on) the base Ground Fog Density. §e[Default: 0]§r
+
+option.RAIN_DUSK_SKY_BRIGHTNESS=Sky Brightness
+option.RAIN_DUSK_SKY_BRIGHTNESS.comment=Sky brightness during dawn/dusk rain. §e[Default: 0.65]§r
 option.RAIN_DUSK_LIGHT_INTENSITY=Direct Light Intensity
-option.RAIN_DUSK_LIGHT_INTENSITY.comment=Scales the brightness of direct light during dawn/dusk precipitation. Default is 1.0.
+option.RAIN_DUSK_LIGHT_INTENSITY.comment=Scales direct light during dawn/dusk rain relative to clear-weather levels. 1.0 = same as clear weather.
 option.RAIN_DUSK_AMBIENT_INTENSITY=Ambient Light Intensity
-option.RAIN_DUSK_AMBIENT_INTENSITY.comment=Scales the brightness of ambient light during dawn/dusk precipitation. Default is 1.0.
+option.RAIN_DUSK_AMBIENT_INTENSITY.comment=Scales ambient light during dawn/dusk rain relative to clear-weather levels. 1.0 = same as clear weather.
 
 option.RAIN_NIGHT_AMBIENT_LEVEL=Ambient Level
 option.RAIN_NIGHT_AMBIENT_LEVEL.comment=How much rain darkens surfaces at night. Default is 1.0.
@@ -722,10 +768,16 @@ option.RAIN_NIGHT_GLARE_DESAT=Sun/Moon Glare Desaturation
 option.RAIN_NIGHT_GLARE_DESAT.comment=Moon glare desaturation during night rain. Default is 1.0.
 option.RAIN_NIGHT_ATM_FOG=Atmospheric Fog Density
 option.RAIN_NIGHT_ATM_FOG.comment=Extra atmospheric fog during night rain. Default is 0.0.
+
+option.RAIN_NIGHT_GROUND_FOG=Ground Fog Density
+option.RAIN_NIGHT_GROUND_FOG.comment=Ground fog density during night rain. Overrides (does not stack on) the base Ground Fog Density. §e[Default: 0]§r
+
+option.RAIN_NIGHT_SKY_BRIGHTNESS=Sky Brightness
+option.RAIN_NIGHT_SKY_BRIGHTNESS.comment=Sky brightness during night rain. §e[Default: 0.65]§r
 option.RAIN_NIGHT_LIGHT_INTENSITY=Direct Light Intensity
-option.RAIN_NIGHT_LIGHT_INTENSITY.comment=Scales the brightness of direct moonlight during night precipitation. Default is 1.0.
+option.RAIN_NIGHT_LIGHT_INTENSITY.comment=Scales direct moonlight during night rain relative to clear-weather levels. 1.0 = same as clear weather.
 option.RAIN_NIGHT_AMBIENT_INTENSITY=Ambient Light Intensity
-option.RAIN_NIGHT_AMBIENT_INTENSITY.comment=Scales the brightness of ambient light during night precipitation. Default is 1.0.
+option.RAIN_NIGHT_AMBIENT_INTENSITY.comment=Scales ambient light during night rain relative to clear-weather levels. 1.0 = same as clear weather.
 
 option.WEATHER_SKY_BRIGHTNESS=Sky Brightness
 option.WEATHER_SKY_BRIGHTNESS.comment=Scales the overall brightness of the sky dome during any precipitation — both rain and thunderstorms. At 1.0 unchanged. Below 1.0 darkens the sky visually without affecting ground lighting. At 0.0 the sky is fully black. Default is 1.0.
@@ -747,10 +799,22 @@ option.WEATHER_SKY_COLOR_B=Sky Colour B
 option.WEATHER_SKY_COLOR_B.comment=Overrides the global Sky Colour B channel during any precipitation — both rain and thunderstorms. Blends smoothly with rainFactor and reverts to the global value when weather clears. Reduce to pull blue out of the sky during precipitation. Default is 1.0.
 option.RAIN_DAY_BORDER_FOG_BRIGHTNESS=Border Fog Brightness
 option.RAIN_DAY_BORDER_FOG_BRIGHTNESS.comment=Scales the brightness of the border fog colour during daytime rain. At 1.0 the fog colour matches the sky exactly. Below 1.0 darkens the fog relative to the sky. Default is 1.0.
+option.RAIN_DAY_ATM_FOG_BRIGHTNESS=Atmospheric Fog Brightness
+option.RAIN_DAY_ATM_FOG_BRIGHTNESS.comment=Scales the colour brightness of the upper atmospheric haze during daytime rain. Overrides the clear-weather value via rainFactor blend. At 1.0 unchanged. §e[Default: 1.00]§r
+option.RAIN_DAY_GROUND_FOG_BRIGHTNESS=Ground Fog Brightness
+option.RAIN_DAY_GROUND_FOG_BRIGHTNESS.comment=Scales the colour brightness of the ground fog layer during daytime rain. Overrides the clear-weather value via rainFactor blend. At 1.0 unchanged. §e[Default: 1.00]§r
 option.RAIN_DUSK_BORDER_FOG_BRIGHTNESS=Border Fog Brightness
 option.RAIN_DUSK_BORDER_FOG_BRIGHTNESS.comment=Scales the brightness of the border fog colour during dawn/dusk rain. Default is 1.0.
+option.RAIN_DUSK_ATM_FOG_BRIGHTNESS=Atmospheric Fog Brightness
+option.RAIN_DUSK_ATM_FOG_BRIGHTNESS.comment=Scales the colour brightness of the upper atmospheric haze during dawn/dusk rain. §e[Default: 1.00]§r
+option.RAIN_DUSK_GROUND_FOG_BRIGHTNESS=Ground Fog Brightness
+option.RAIN_DUSK_GROUND_FOG_BRIGHTNESS.comment=Scales the colour brightness of the ground fog layer during dawn/dusk rain. §e[Default: 1.00]§r
 option.RAIN_NIGHT_BORDER_FOG_BRIGHTNESS=Border Fog Brightness
 option.RAIN_NIGHT_BORDER_FOG_BRIGHTNESS.comment=Scales the brightness of the border fog colour during night rain. Useful for preventing the fog from appearing brighter than the surrounding night sky. Default is 1.0.
+option.RAIN_NIGHT_ATM_FOG_BRIGHTNESS=Atmospheric Fog Brightness
+option.RAIN_NIGHT_ATM_FOG_BRIGHTNESS.comment=Scales the colour brightness of the upper atmospheric haze during night rain. §e[Default: 1.00]§r
+option.RAIN_NIGHT_GROUND_FOG_BRIGHTNESS=Ground Fog Brightness
+option.RAIN_NIGHT_GROUND_FOG_BRIGHTNESS.comment=Scales the colour brightness of the ground fog layer during night rain. §e[Default: 1.00]§r
 option.RAIN_DAY_CLOUD_BRIGHTNESS=Cloud Brightness
 option.RAIN_DAY_CLOUD_BRIGHTNESS.comment=Scales the brightness of clouds during daytime rain. At 1.0 unchanged. Below 1.0 darkens clouds to match a heavier overcast look. Default is 1.0.
 option.RAIN_DUSK_CLOUD_BRIGHTNESS=Cloud Brightness
@@ -779,10 +843,16 @@ option.STORM_DAY_GLARE_DESAT=Sun/Moon Glare Desaturation
 option.STORM_DAY_GLARE_DESAT.comment=Sun glare desaturation during a daytime thunderstorm. Default matches Rainy Day setting.
 option.STORM_DAY_ATM_FOG=Atmospheric Fog Density
 option.STORM_DAY_ATM_FOG.comment=Extra atmospheric fog during a daytime thunderstorm. Default matches Rainy Day setting.
+
+option.STORM_DAY_GROUND_FOG=Ground Fog Density
+option.STORM_DAY_GROUND_FOG.comment=Ground fog density during a daytime thunderstorm. Overrides (does not stack on) the base Ground Fog Density. §e[Default: 0]§r
+
+option.STORM_DAY_SKY_BRIGHTNESS=Sky Brightness
+option.STORM_DAY_SKY_BRIGHTNESS.comment=Sky brightness during a daytime thunderstorm. §e[Default: 0.65]§r
 option.STORM_DAY_LIGHT_INTENSITY=Direct Light Intensity
-option.STORM_DAY_LIGHT_INTENSITY.comment=Brightness of direct sunlight during a daytime thunderstorm. Default matches Rainy Day setting.
+option.STORM_DAY_LIGHT_INTENSITY.comment=Scales direct sunlight during a daytime thunderstorm relative to clear-weather levels. 1.0 = same as clear weather. Storms are typically much darker than rain; 0.40 is a reasonable starting point.
 option.STORM_DAY_AMBIENT_INTENSITY=Ambient Light Intensity
-option.STORM_DAY_AMBIENT_INTENSITY.comment=Brightness of ambient light during a daytime thunderstorm. Default matches Rainy Day setting.
+option.STORM_DAY_AMBIENT_INTENSITY.comment=Scales ambient light during a daytime thunderstorm relative to clear-weather levels. 1.0 = same as clear weather.
 
 option.STORM_DUSK_AMBIENT_LEVEL=Ambient Level
 option.STORM_DUSK_AMBIENT_LEVEL.comment=Ambient darkening during a dawn/dusk thunderstorm. Default matches Rainy Dawn/Dusk setting.
@@ -798,10 +868,16 @@ option.STORM_DUSK_GLARE_DESAT=Sun/Moon Glare Desaturation
 option.STORM_DUSK_GLARE_DESAT.comment=Glare desaturation during a dawn/dusk thunderstorm. Default matches Rainy Dawn/Dusk setting.
 option.STORM_DUSK_ATM_FOG=Atmospheric Fog Density
 option.STORM_DUSK_ATM_FOG.comment=Extra atmospheric fog during a dawn/dusk thunderstorm. Default matches Rainy Dawn/Dusk setting.
+
+option.STORM_DUSK_GROUND_FOG=Ground Fog Density
+option.STORM_DUSK_GROUND_FOG.comment=Ground fog density during a dawn/dusk thunderstorm. Overrides (does not stack on) the base Ground Fog Density. §e[Default: 0]§r
+
+option.STORM_DUSK_SKY_BRIGHTNESS=Sky Brightness
+option.STORM_DUSK_SKY_BRIGHTNESS.comment=Sky brightness during a dawn/dusk thunderstorm. §e[Default: 0.65]§r
 option.STORM_DUSK_LIGHT_INTENSITY=Direct Light Intensity
-option.STORM_DUSK_LIGHT_INTENSITY.comment=Direct light brightness during a dawn/dusk thunderstorm. Default matches Rainy Dawn/Dusk setting.
+option.STORM_DUSK_LIGHT_INTENSITY.comment=Scales direct light during a dawn/dusk thunderstorm relative to clear-weather levels. 1.0 = same as clear weather.
 option.STORM_DUSK_AMBIENT_INTENSITY=Ambient Light Intensity
-option.STORM_DUSK_AMBIENT_INTENSITY.comment=Ambient brightness during a dawn/dusk thunderstorm. Default matches Rainy Dawn/Dusk setting.
+option.STORM_DUSK_AMBIENT_INTENSITY.comment=Scales ambient light during a dawn/dusk thunderstorm relative to clear-weather levels. 1.0 = same as clear weather.
 
 option.STORM_NIGHT_AMBIENT_LEVEL=Ambient Level
 option.STORM_NIGHT_AMBIENT_LEVEL.comment=Ambient darkening during a night thunderstorm. Default matches Rainy Night setting.
@@ -817,17 +893,35 @@ option.STORM_NIGHT_GLARE_DESAT=Sun/Moon Glare Desaturation
 option.STORM_NIGHT_GLARE_DESAT.comment=Glare desaturation during a night thunderstorm. Default matches Rainy Night setting.
 option.STORM_NIGHT_ATM_FOG=Atmospheric Fog Density
 option.STORM_NIGHT_ATM_FOG.comment=Extra atmospheric fog during a night thunderstorm. Default matches Rainy Night setting.
+
+option.STORM_NIGHT_GROUND_FOG=Ground Fog Density
+option.STORM_NIGHT_GROUND_FOG.comment=Ground fog density during a night thunderstorm. Overrides (does not stack on) the base Ground Fog Density. §e[Default: 0]§r
+
+option.STORM_NIGHT_SKY_BRIGHTNESS=Sky Brightness
+option.STORM_NIGHT_SKY_BRIGHTNESS.comment=Sky brightness during a night thunderstorm. §e[Default: 0.65]§r
 option.STORM_NIGHT_LIGHT_INTENSITY=Direct Light Intensity
-option.STORM_NIGHT_LIGHT_INTENSITY.comment=Direct light brightness during a night thunderstorm. Default matches Rainy Night setting.
+option.STORM_NIGHT_LIGHT_INTENSITY.comment=Scales direct moonlight during a night thunderstorm relative to clear-weather levels. 1.0 = same as clear weather.
 option.STORM_NIGHT_AMBIENT_INTENSITY=Ambient Light Intensity
-option.STORM_NIGHT_AMBIENT_INTENSITY.comment=Ambient brightness during a night thunderstorm. Default matches Rainy Night setting.
+option.STORM_NIGHT_AMBIENT_INTENSITY.comment=Scales ambient light during a night thunderstorm relative to clear-weather levels. 1.0 = same as clear weather.
 
 option.STORM_DAY_BORDER_FOG_BRIGHTNESS=Border Fog Brightness
 option.STORM_DAY_BORDER_FOG_BRIGHTNESS.comment=Scales the brightness of the border fog colour during a daytime thunderstorm. Blends with the Rainy Day value as thunder intensity changes. Default is 1.0.
+option.STORM_DAY_ATM_FOG_BRIGHTNESS=Atmospheric Fog Brightness
+option.STORM_DAY_ATM_FOG_BRIGHTNESS.comment=Scales the colour brightness of the upper atmospheric haze during a daytime thunderstorm. Blends with the Rainy Day value as thunder intensity changes. §e[Default: 1.00]§r
+option.STORM_DAY_GROUND_FOG_BRIGHTNESS=Ground Fog Brightness
+option.STORM_DAY_GROUND_FOG_BRIGHTNESS.comment=Scales the colour brightness of the ground fog layer during a daytime thunderstorm. Blends with the Rainy Day value as thunder intensity changes. §e[Default: 1.00]§r
 option.STORM_DUSK_BORDER_FOG_BRIGHTNESS=Border Fog Brightness
 option.STORM_DUSK_BORDER_FOG_BRIGHTNESS.comment=Scales the brightness of the border fog colour during a dawn/dusk thunderstorm. Blends with the Rainy Dawn/Dusk value. Default is 1.0.
+option.STORM_DUSK_ATM_FOG_BRIGHTNESS=Atmospheric Fog Brightness
+option.STORM_DUSK_ATM_FOG_BRIGHTNESS.comment=Scales the colour brightness of the upper atmospheric haze during a dawn/dusk thunderstorm. §e[Default: 1.00]§r
+option.STORM_DUSK_GROUND_FOG_BRIGHTNESS=Ground Fog Brightness
+option.STORM_DUSK_GROUND_FOG_BRIGHTNESS.comment=Scales the colour brightness of the ground fog layer during a dawn/dusk thunderstorm. §e[Default: 1.00]§r
 option.STORM_NIGHT_BORDER_FOG_BRIGHTNESS=Border Fog Brightness
 option.STORM_NIGHT_BORDER_FOG_BRIGHTNESS.comment=Scales the brightness of the border fog colour during a night thunderstorm. Blends with the Rainy Night value. Default is 1.0.
+option.STORM_NIGHT_ATM_FOG_BRIGHTNESS=Atmospheric Fog Brightness
+option.STORM_NIGHT_ATM_FOG_BRIGHTNESS.comment=Scales the colour brightness of the upper atmospheric haze during a night thunderstorm. §e[Default: 1.00]§r
+option.STORM_NIGHT_GROUND_FOG_BRIGHTNESS=Ground Fog Brightness
+option.STORM_NIGHT_GROUND_FOG_BRIGHTNESS.comment=Scales the colour brightness of the ground fog layer during a night thunderstorm. §e[Default: 1.00]§r
 option.STORM_DAY_CLOUD_BRIGHTNESS=Cloud Brightness
 option.STORM_DAY_CLOUD_BRIGHTNESS.comment=Scales the brightness of clouds during a daytime thunderstorm. Blends with the Rainy Day value as thunder intensity changes. Default is 1.0.
 option.STORM_DUSK_CLOUD_BRIGHTNESS=Cloud Brightness
@@ -842,6 +936,8 @@ option.BIOME_WEATHER_COLOR_I=Biome Weather Colour
 option.BIOME_WEATHER_COLOR_I.comment=Scales the colour and light shifts applied in cold/snowy and dry biomes during precipitation — sky tint, light hue, and direct light reduction. At 0.0 biomes have no colour influence on precipitation. At 1.0 full original effect. Default is 1.0.
 option.BIOME_WEATHER_FOG_I=Biome Weather Fog
 option.BIOME_WEATHER_FOG_I.comment=Scales the extra fog added in cold/snowy and dry biomes during precipitation. This is on top of the per-time-of-day Atmospheric Fog Density sliders. At 0.0 no biome-specific fog. At 1.0 full original effect. Default is 1.0.
+option.BIOME_CLEAR_SKY_I=Biome Sky Tint
+option.BIOME_CLEAR_SKY_I.comment=Controls how strongly Minecraft's biome sky colour tints ambient lighting and sky gradients on clear days. At 1.0 full vanilla biome tinting (default). At 0.0 the sky-derived ambient is desaturated to luminance — consistent colour across all biomes. Above 1.0 the biome deviation is amplified. Does not affect the precipitation weather path.
 option.SPECIAL_BIOME_WEATHER=Special Cold/Dry Weather
 option.SPECIAL_BIOME_WEATHER.comment=Changes the atmosphere balance in cold and dry biomes to make things feel like a snowstorm or sandstorm.
 
@@ -1009,18 +1105,20 @@ option.WB_CHROMATIC.comment=Applies chromatic aberration to the blurry areas, se
 option.WB_ANAMORPHIC=Anamorphic Blur
 option.WB_ANAMORPHIC.comment=Stretches the blur in one direction. §c[-]§r This option can reduce the quality of the World Blur
 
-option.WB_DOF_I=Depth of Field Strength
-option.WB_DOF_FOCUS=Depth of Field Focus
+option.WB_DOF_I=DOF Strength
+option.WB_DOF_FOCUS=DOF Focus
 option.WB_DOF_FOCUS.comment=Determines the focus distance of the camera. Automatic: The focus point will be adjusted according to the center point of the screen. Brightness: The focus point will be determined by the "Brightness" slider in Video Settings.
 value.WB_DOF_FOCUS.-1=Brightness §e[*]
 value.WB_DOF_FOCUS.0=Automatic
+option.WB_DB_START=Blur Start
+option.WB_DB_START.comment=Sets how many blocks away from the camera Distance Blur begins to build up. Higher values push the blur farther into the distance without changing the basic strength curve once it starts. §e[*]§r Only affects World Blur mode: Distance Blur.
 
 option.WB_DB_DAY_I=Dis. Blur - Day
-option.WB_DB_NIGHT_I=Dis. Blur - Night & Interiors
-option.WB_DB_RAIN_I=Dis. Blur - Rain & Snow
-option.WB_DB_WATER_I=Dis. Blur - Underwater
-option.WB_DB_NETHER_I=Dis. Blur - The Nether
-option.WB_DB_END_I=Dis. Blur - The End
+option.WB_DB_NIGHT_I=Dis. Blur - Night
+option.WB_DB_RAIN_I=Dis. Blur - Rain
+option.WB_DB_WATER_I=Dis. Blur - Water
+option.WB_DB_NETHER_I=Dis. Blur - Nether
+option.WB_DB_END_I=Dis. Blur - End
 
 option.VIGNETTE_R=Vignette
 option.VIGNETTE_R.comment=Applies darkening around the edges of the screen.
@@ -1185,6 +1283,9 @@ option.EMISSIVE_LAPIS_BLOCK=Glowing Lapis Lazuli Block
 option.GLOWING_ARMOR_TRIM=Glowing Armor Trim §e[*]§r
 option.GLOWING_ARMOR_TRIM.comment=Makes armor trims emissive. §e[*]§r This feature only works on Iris, as Optifine doesn't support armor trim detection.
 
+option.LAVA_EMISSION_I=Lava Emission Intensity
+option.LAVA_EMISSION_I.comment=Scales the emission strength of lava blocks. At 1.00 the brightness matches the original shader behaviour. §e[Default: 1.00]§r
+
 option.NORMAL_MAP_STRENGTH=Normal Map Strength
 option.NORMAL_MAP_STRENGTH.comment=Adjusts the strength of bumpy details on surfaces. §e[*]§r RP Support option must be set to labPBR/seuspbr, and a compatible resource pack must be used.
 
@@ -1278,6 +1379,8 @@ option.WATER_TEX_COLOR_I=Texture Pattern Colour
 option.WATER_TEX_COLOR_I.comment=Controls how much of the vanilla texture colour variation survives in the pattern. At 1.0 full colour variation. At 0.0 the pattern is greyscale only, avoiding any colour cast from the texture. §e[*]§r Only active with Water Style set to Reimagined or Reimagined + Waves.
 option.WATER_TEX_LUMA_I=Texture Pattern Brightness
 option.WATER_TEX_LUMA_I.comment=Controls how much the vanilla texture contributes to overall water brightness. At 1.0 the texture drives brightness as normal. At 0.0 brightness is fully decoupled from the texture so the pattern has no effect on how light or dark the water appears. §e[*]§r Only active with Water Style set to Reimagined or Reimagined + Waves.
+option.WATER_SURFACE_I=Surface Brightness
+option.WATER_SURFACE_I.comment=Scales the overall brightness of the water surface colour. Preserves hue and leaves the texture pattern contribution unchanged — only the base colour becomes lighter or darker. Below 100 darkens, above 100 brightens. §e[Default: 100]§r
 option.WATER_REFLECT_I=Water Reflection Strength
 option.WATER_REFLECT_I.comment=Scales the strength of reflections on water surfaces and rain puddles. At 1.0 full original reflection strength. At 0.0 reflections are completely suppressed. Applies to all Water Styles.
 option.DH_WATER_R=DH Water Colour R
@@ -1295,6 +1398,14 @@ option.DH_OVERDRAW_PROTECTION=Overdraw Protection
 option.DH_OVERDRAW_PROTECTION.comment=When enabled, Distant Horizons LOD chunks are prevented from drawing inside the vanilla render distance, avoiding geometry overlap and z-fighting at the LOD boundary. Recommended to keep this on unless you are experiencing issues with DH chunks disappearing near the camera.
 option.DH_OVERDRAW_DISTANCE=Overdraw Distance
 option.DH_OVERDRAW_DISTANCE.comment=Controls how far inside the vanilla render distance the Overdraw Protection cutoff sits, measured in blocks. Higher values push the DH fade-in point further out, reducing overlap but potentially creating a visible gap between vanilla and DH geometry. Tune this alongside your vanilla render distance for the cleanest seam.
+option.DH_MAT_TEXTURES=LOD Terrain Textures
+option.DH_MAT_TEXTURES.comment=Applies projected material textures to supported Distant Horizons terrain materials to help LOD terrain blend with nearby vanilla terrain. Only affects the DH terrain path, and unsupported materials continue using default DH shading.
+option.DH_MAT_TEX_INTENSITY=LOD Tex Intensity
+option.DH_MAT_TEX_INTENSITY.comment=Controls how strongly the projected LOD terrain textures influence supported Distant Horizons materials. Lower values keep more of the default DH colour; higher values make the material texturing more visible.
+option.DH_MAT_TEX_SCALE=LOD Tex Scale
+option.DH_MAT_TEX_SCALE.comment=Sets how many blocks each projected LOD terrain texture tile spans. Lower values repeat the texture more often; higher values make the texture appear larger and less busy.
+option.DH_MAT_TEX_FADE_START=LOD Tex Fade Start
+option.DH_MAT_TEX_FADE_START.comment=Sets the distance, in blocks, where projected Distant Horizons terrain textures begin fading out toward the far horizon. Closer DH terrain keeps more texture detail, while farther DH terrain blends back toward the default DH look.
 
 option.WAVING_RAIN=Waving Rain/Snow Texture
 option.WAVING_RAIN.comment=Adds movement to falling rain and snow textures to make it look more dynamic.
@@ -1486,6 +1597,72 @@ option.XLIGHT_CURVE.comment=Adjusts how quickly the intensity of blocklight fade
 screen.CELL_LIGHTING_SETTINGS=Cell Lighting
 screen.CELL_LIGHTING_SETTINGS.comment=Optional Borderlands-style cel shading that reshapes the direct-lighting curve into discrete tonal bands. Ambient, blocklight, and color are all preserved — only the direct-light gradient is stepped.
 
+screen.TOD_LIGHT_SETTINGS=Time of Day Lighting
+screen.TOD_LIGHT_SETTINGS.comment=Independent intensity controls for direct sunlight/moonlight and sky ambient brightness across dawn/dusk, day, and night during clear weather. Values of 1.0 reproduce the original hardcoded lighting. Rain and storm lighting are unaffected.
+
+option.CLEAR_DUSK_LIGHT_INTENSITY=Dawn/Dusk Light Intensity
+option.CLEAR_DUSK_LIGHT_INTENSITY.comment=Scales the brightness of direct sunlight during dawn and dusk under clear skies. At 1.0 the lighting is unchanged from the original. Higher values intensify the golden-hour light; lower values soften it.
+
+option.CLEAR_DUSK_AMBIENT_INTENSITY=Dawn/Dusk Ambient Intensity
+option.CLEAR_DUSK_AMBIENT_INTENSITY.comment=Scales the brightness of ambient (sky fill) light during dawn and dusk under clear skies. At 1.0 unchanged from the original. Raise to brighten shadowed surfaces during golden hour; lower to deepen them.
+
+option.CLEAR_DUSK_SKY_BRIGHTNESS=Dawn/Dusk Sky Brightness
+option.CLEAR_DUSK_SKY_BRIGHTNESS.comment=Scales the brightness of the sky itself during dawn and dusk under clear weather. At 1.0 unchanged from the original. Does not affect surface lighting — only the visible sky colour.
+
+option.CLEAR_DUSK_BORDER_FOG_BRIGHTNESS=Dawn/Dusk Border Fog Brightness
+option.CLEAR_DUSK_BORDER_FOG_BRIGHTNESS.comment=Scales the brightness of the border fog during dawn and dusk under clear weather. At 1.0 unchanged. Lower values darken the horizon fog ring independently of sky brightness.
+
+option.CLEAR_DUSK_ATM_FOG_BRIGHTNESS=Dawn/Dusk Atmospheric Fog Brightness
+option.CLEAR_DUSK_ATM_FOG_BRIGHTNESS.comment=Scales the colour brightness of the upper atmospheric haze layer during dawn and dusk under clear weather. At 1.0 unchanged. Blends with the weather value as rain starts. §e[Default: 1.00]§r
+
+option.CLEAR_DUSK_GROUND_FOG_BRIGHTNESS=Dawn/Dusk Ground Fog Brightness
+option.CLEAR_DUSK_GROUND_FOG_BRIGHTNESS.comment=Scales the colour brightness of the ground fog layer during dawn and dusk under clear weather. At 1.0 unchanged. Blends with the weather value as rain starts. §e[Default: 1.00]§r
+
+option.CLEAR_DUSK_CLOUD_BRIGHTNESS=Dawn/Dusk Cloud Brightness
+option.CLEAR_DUSK_CLOUD_BRIGHTNESS.comment=Scales the brightness of clouds during dawn and dusk under clear weather. At 1.0 unchanged. Blends with the weather cloud brightness as rain starts. §e[Default: 1.00]§r
+
+option.CLEAR_DAY_LIGHT_INTENSITY=Day Light Intensity
+option.CLEAR_DAY_LIGHT_INTENSITY.comment=Scales the brightness of direct noon sunlight under clear skies. At 1.0 unchanged from the original. Raise for a brighter midday sun; lower for a softer, overcast-adjacent look without changing weather.
+
+option.CLEAR_DAY_AMBIENT_INTENSITY=Day Ambient Intensity
+option.CLEAR_DAY_AMBIENT_INTENSITY.comment=Scales the brightness of ambient (sky fill) light during the day under clear skies. At 1.0 unchanged from the original. Affects how bright shadowed areas appear in full daylight.
+
+option.CLEAR_DAY_SKY_BRIGHTNESS=Day Sky Brightness
+option.CLEAR_DAY_SKY_BRIGHTNESS.comment=Scales the brightness of the sky itself during the day under clear weather. At 1.0 unchanged from the original. Does not affect surface lighting — only the visible sky colour.
+
+option.CLEAR_DAY_BORDER_FOG_BRIGHTNESS=Day Border Fog Brightness
+option.CLEAR_DAY_BORDER_FOG_BRIGHTNESS.comment=Scales the brightness of the border fog during the day under clear weather. At 1.0 unchanged. Lower values darken the horizon fog ring independently of sky brightness.
+
+option.CLEAR_DAY_ATM_FOG_BRIGHTNESS=Day Atmospheric Fog Brightness
+option.CLEAR_DAY_ATM_FOG_BRIGHTNESS.comment=Scales the colour brightness of the upper atmospheric haze layer during the day under clear weather. At 1.0 unchanged. Blends with the weather value as rain starts. §e[Default: 1.00]§r
+
+option.CLEAR_DAY_GROUND_FOG_BRIGHTNESS=Day Ground Fog Brightness
+option.CLEAR_DAY_GROUND_FOG_BRIGHTNESS.comment=Scales the colour brightness of the ground fog layer during the day under clear weather. At 1.0 unchanged. Blends with the weather value as rain starts. §e[Default: 1.00]§r
+
+option.CLEAR_DAY_CLOUD_BRIGHTNESS=Day Cloud Brightness
+option.CLEAR_DAY_CLOUD_BRIGHTNESS.comment=Scales the brightness of clouds during the day under clear weather. At 1.0 unchanged. Blends with the weather cloud brightness as rain starts. §e[Default: 1.00]§r
+
+option.CLEAR_NIGHT_LIGHT_INTENSITY=Night Light Intensity
+option.CLEAR_NIGHT_LIGHT_INTENSITY.comment=Scales the brightness of direct moonlight under clear skies. At 1.0 unchanged from the original. Raise for a brighter, more dramatic moonlit look; lower to make nights darker.
+
+option.CLEAR_NIGHT_AMBIENT_INTENSITY=Night Ambient Intensity
+option.CLEAR_NIGHT_AMBIENT_INTENSITY.comment=Scales the brightness of ambient (sky fill) light at night under clear skies. At 1.0 unchanged from the original. Controls how much the night sky illuminates shadowed surfaces.
+
+option.CLEAR_NIGHT_SKY_BRIGHTNESS=Night Sky Brightness
+option.CLEAR_NIGHT_SKY_BRIGHTNESS.comment=Scales the brightness of the sky itself at night under clear weather. At 1.0 unchanged from the original. Does not affect surface lighting — only the visible sky colour.
+
+option.CLEAR_NIGHT_BORDER_FOG_BRIGHTNESS=Night Border Fog Brightness
+option.CLEAR_NIGHT_BORDER_FOG_BRIGHTNESS.comment=Scales the brightness of the border fog at night under clear weather. At 1.0 unchanged. Lower values darken the horizon fog ring independently of sky brightness.
+
+option.CLEAR_NIGHT_ATM_FOG_BRIGHTNESS=Night Atmospheric Fog Brightness
+option.CLEAR_NIGHT_ATM_FOG_BRIGHTNESS.comment=Scales the colour brightness of the upper atmospheric haze layer at night under clear weather. At 1.0 unchanged. Blends with the weather value as rain starts. §e[Default: 1.00]§r
+
+option.CLEAR_NIGHT_GROUND_FOG_BRIGHTNESS=Night Ground Fog Brightness
+option.CLEAR_NIGHT_GROUND_FOG_BRIGHTNESS.comment=Scales the colour brightness of the ground fog layer at night under clear weather. At 1.0 unchanged. Blends with the weather value as rain starts. §e[Default: 1.00]§r
+
+option.CLEAR_NIGHT_CLOUD_BRIGHTNESS=Night Cloud Brightness
+option.CLEAR_NIGHT_CLOUD_BRIGHTNESS.comment=Scales the brightness of clouds at night under clear weather. At 1.0 unchanged. Blends with the weather cloud brightness as rain starts. §e[Default: 1.00]§r
+
 option.CELL_LIGHTING=Cell Lighting
 option.CELL_LIGHTING.comment=Enables an alternate lighting model that quantizes the direct sunlight and moonlight contribution into discrete tonal bands for a stylized cel-shaded look. All other lighting (ambient, blocklight, fog, sky) is unaffected. §c[-]§r Has a minor performance impact.
 
@@ -1519,3 +1696,119 @@ value.CELL_LIGHTING_AMBIENT_MODE.3=§cFlat
 
 option.CELL_DIRECTIONAL_SHADING_I=Directional Shading
 option.CELL_DIRECTIONAL_SHADING_I.comment=Controls the intensity of directional face shading in cell lighting mode. At 1.0 the effect matches the base shader exactly — top faces are brightest, cardinal faces are subtly darker. Lower values flatten the face shading toward a uniform brightness. 0.0 disables it entirely. Values above 1.0 amplify the effect for a more dramatic look. §e[*]§r Only active when Cell Lighting is enabled.
+
+option.DH_MAT_EXP_GRASS_SPRING=Spring Exposure
+option.DH_MAT_EXP_GRASS_SPRING.comment=Exposure compensation for projected DH grass during spring.
+option.DH_MAT_EXP_GRASS_SUMMER=Summer Exposure
+option.DH_MAT_EXP_GRASS_SUMMER.comment=Exposure compensation for projected DH grass during summer.
+option.DH_MAT_EXP_GRASS_AUTUMN=Autumn Exposure
+option.DH_MAT_EXP_GRASS_AUTUMN.comment=Exposure compensation for projected DH grass during autumn.
+option.DH_MAT_EXP_GRASS_WINTER=Winter Exposure
+option.DH_MAT_EXP_GRASS_WINTER.comment=Exposure compensation for projected DH grass during winter.
+option.DH_MAT_EXP_SNOW=LOD Exp - Snow
+option.DH_MAT_EXP_SNOW.comment=Exposure compensation for projected DH snow material texturing. 1.00 is neutral; higher values brighten the snow texture result and lower values darken it.
+option.DH_MAT_EXP_DIRT=LOD Exp - Dirt
+option.DH_MAT_EXP_DIRT.comment=Exposure compensation for projected DH dirt material texturing. 1.00 is neutral; higher values brighten the dirt texture result and lower values darken it.
+option.DH_MAT_EXP_STONE=LOD Exp - Stone
+option.DH_MAT_EXP_STONE.comment=Exposure compensation for projected DH stone material texturing. 1.00 is neutral; higher values brighten the stone texture result and lower values darken it.
+option.DH_MAT_EXP_DEEPSLATE=LOD Exp - Deepslate
+option.DH_MAT_EXP_DEEPSLATE.comment=Exposure compensation for projected DH deepslate material texturing. 1.00 is neutral; higher values brighten the deepslate texture result and lower values darken it.
+option.DH_MAT_EXP_SAND=LOD Exp - Sand
+option.DH_MAT_EXP_SAND.comment=Exposure compensation for projected DH sand material texturing. 1.00 is neutral; higher values brighten the sand texture result and lower values darken it.
+
+option.DH_GRASS_TINT_SPRING_I=LOD Grass Tint - Spring
+option.DH_GRASS_TINT_SPRING_I.comment=Controls how much extracted DH / Serene Seasons grass tint is applied during spring (early, mid, and late spring).
+option.DH_GRASS_TINT_SUMMER_I=LOD Grass Tint - Summer
+option.DH_GRASS_TINT_SUMMER_I.comment=Controls how much extracted DH / Serene Seasons grass tint is applied during summer (early, mid, and late summer).
+option.DH_GRASS_TINT_AUTUMN_I=LOD Grass Tint - Autumn
+option.DH_GRASS_TINT_AUTUMN_I.comment=Controls how much extracted DH / Serene Seasons grass tint is applied during autumn (early, mid, and late autumn).
+option.DH_GRASS_TINT_WINTER_I=LOD Grass Tint - Winter
+option.DH_GRASS_TINT_WINTER_I.comment=Controls how much extracted DH / Serene Seasons grass tint is applied during winter (early, mid, and late winter).
+
+option.DH_GRASS_VARIANT_PATCH_SCALE=LOD Grass Variant Size
+option.DH_GRASS_VARIANT_PATCH_SCALE.comment=Sets the world-space patch size used to choose between the 8 projected DH grass variants. Lower values create tighter, busier variation; higher values create broader, softer variant patches.
+
+screen.DH_GRASS_SETTINGS=Grass
+screen.DH_GRASS_SPRING_SETTINGS=Spring
+screen.DH_GRASS_SUMMER_SETTINGS=Summer
+screen.DH_GRASS_AUTUMN_SETTINGS=Autumn
+screen.DH_GRASS_WINTER_SETTINGS=Winter
+option.DH_GRASS_HUE_EARLY_SPRING=Early Hue
+option.DH_GRASS_HUE_EARLY_SPRING.comment=Applies an extra hue shift during early spring.
+option.DH_GRASS_SAT_EARLY_SPRING=Early Saturation
+option.DH_GRASS_SAT_EARLY_SPRING.comment=Applies an extra saturation multiplier during early spring.
+option.DH_GRASS_HUE_MID_SPRING=Mid Hue
+option.DH_GRASS_HUE_MID_SPRING.comment=Applies an extra hue shift during mid spring.
+option.DH_GRASS_SAT_MID_SPRING=Mid Saturation
+option.DH_GRASS_SAT_MID_SPRING.comment=Applies an extra saturation multiplier during mid spring.
+option.DH_GRASS_HUE_LATE_SPRING=Late Hue
+option.DH_GRASS_HUE_LATE_SPRING.comment=Applies an extra hue shift during late spring.
+option.DH_GRASS_SAT_LATE_SPRING=Late Saturation
+option.DH_GRASS_SAT_LATE_SPRING.comment=Applies an extra saturation multiplier during late spring.
+option.DH_GRASS_HUE_EARLY_SUMMER=Early Hue
+option.DH_GRASS_HUE_EARLY_SUMMER.comment=Applies an extra hue shift during early summer.
+option.DH_GRASS_SAT_EARLY_SUMMER=Early Saturation
+option.DH_GRASS_SAT_EARLY_SUMMER.comment=Applies an extra saturation multiplier during early summer.
+option.DH_GRASS_HUE_MID_SUMMER=Mid Hue
+option.DH_GRASS_HUE_MID_SUMMER.comment=Applies an extra hue shift during mid summer.
+option.DH_GRASS_SAT_MID_SUMMER=Mid Saturation
+option.DH_GRASS_SAT_MID_SUMMER.comment=Applies an extra saturation multiplier during mid summer.
+option.DH_GRASS_HUE_LATE_SUMMER=Late Hue
+option.DH_GRASS_HUE_LATE_SUMMER.comment=Applies an extra hue shift during late summer.
+option.DH_GRASS_SAT_LATE_SUMMER=Late Saturation
+option.DH_GRASS_SAT_LATE_SUMMER.comment=Applies an extra saturation multiplier during late summer.
+option.DH_GRASS_HUE_EARLY_AUTUMN=Early Hue
+option.DH_GRASS_HUE_EARLY_AUTUMN.comment=Applies an extra hue shift during early autumn.
+option.DH_GRASS_SAT_EARLY_AUTUMN=Early Saturation
+option.DH_GRASS_SAT_EARLY_AUTUMN.comment=Applies an extra saturation multiplier during early autumn.
+option.DH_GRASS_HUE_MID_AUTUMN=Mid Hue
+option.DH_GRASS_HUE_MID_AUTUMN.comment=Applies an extra hue shift during mid autumn.
+option.DH_GRASS_SAT_MID_AUTUMN=Mid Saturation
+option.DH_GRASS_SAT_MID_AUTUMN.comment=Applies an extra saturation multiplier during mid autumn.
+option.DH_GRASS_HUE_LATE_AUTUMN=Late Hue
+option.DH_GRASS_HUE_LATE_AUTUMN.comment=Applies an extra hue shift during late autumn.
+option.DH_GRASS_SAT_LATE_AUTUMN=Late Saturation
+option.DH_GRASS_SAT_LATE_AUTUMN.comment=Applies an extra saturation multiplier during late autumn.
+option.DH_GRASS_HUE_EARLY_WINTER=Early Hue
+option.DH_GRASS_HUE_EARLY_WINTER.comment=Applies an extra hue shift during early winter.
+option.DH_GRASS_SAT_EARLY_WINTER=Early Saturation
+option.DH_GRASS_SAT_EARLY_WINTER.comment=Applies an extra saturation multiplier during early winter.
+option.DH_GRASS_HUE_MID_WINTER=Mid Hue
+option.DH_GRASS_HUE_MID_WINTER.comment=Applies an extra hue shift during mid winter.
+option.DH_GRASS_SAT_MID_WINTER=Mid Saturation
+option.DH_GRASS_SAT_MID_WINTER.comment=Applies an extra saturation multiplier during mid winter.
+option.DH_GRASS_HUE_LATE_WINTER=Late Hue
+option.DH_GRASS_HUE_LATE_WINTER.comment=Applies an extra hue shift during late winter.
+option.DH_GRASS_SAT_LATE_WINTER=Late Saturation
+option.DH_GRASS_SAT_LATE_WINTER.comment=Applies an extra saturation multiplier during late winter.
+
+
+option.DH_GRASS_HUE_SPRING=Spring Hue
+option.DH_GRASS_HUE_SPRING.comment=Adjusts DH grass hue during spring.
+option.DH_GRASS_SAT_SPRING=Spring Saturation
+option.DH_GRASS_SAT_SPRING.comment=Adjusts DH grass saturation during spring.
+option.DH_GRASS_HUE_SUMMER=Summer Hue
+option.DH_GRASS_HUE_SUMMER.comment=Adjusts DH grass hue during summer.
+option.DH_GRASS_SAT_SUMMER=Summer Saturation
+option.DH_GRASS_SAT_SUMMER.comment=Adjusts DH grass saturation during summer.
+option.DH_GRASS_HUE_AUTUMN=Autumn Hue
+option.DH_GRASS_HUE_AUTUMN.comment=Adjusts DH grass hue during autumn.
+option.DH_GRASS_SAT_AUTUMN=Autumn Saturation
+option.DH_GRASS_SAT_AUTUMN.comment=Adjusts DH grass saturation during autumn.
+option.DH_GRASS_HUE_WINTER=Winter Hue
+option.DH_GRASS_HUE_WINTER.comment=Adjusts DH grass hue during winter.
+option.DH_GRASS_SAT_WINTER=Winter Saturation
+option.DH_GRASS_SAT_WINTER.comment=Adjusts DH grass saturation during winter.
+
+option.DH_TEX_GRASS=Use Grass Textures
+option.DH_TEX_GRASS.comment=Enables projected texture-led DH grass texturing. When disabled, grass falls back to regular DH colouring and tinting.
+option.DH_TEX_SNOW=Use Snow Textures
+option.DH_TEX_SNOW.comment=Enables projected texture-led DH snow texturing. When disabled, snow falls back to regular DH colouring and tinting.
+option.DH_TEX_DIRT=Use Dirt Textures
+option.DH_TEX_DIRT.comment=Enables projected texture-led DH dirt-bucket texturing. When disabled, dirt-like surfaces fall back to regular DH colouring and tinting.
+option.DH_TEX_STONE=Use Stone Textures
+option.DH_TEX_STONE.comment=Enables projected texture-led DH stone texturing. When disabled, stone falls back to regular DH colouring and tinting.
+option.DH_TEX_DEEPSLATE=Use Deepslate Textures
+option.DH_TEX_DEEPSLATE.comment=Enables projected texture-led DH deepslate texturing. When disabled, deepslate falls back to regular DH colouring and tinting.
+option.DH_TEX_SAND=Use Sand Textures
+option.DH_TEX_SAND.comment=Enables projected texture-led DH sand texturing. When disabled, sand falls back to regular DH colouring and tinting.

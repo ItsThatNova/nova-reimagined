@@ -1,5 +1,6 @@
 /////////////////////////////////////
-// Complementary Shaders by EminGT //
+// Nova Reimagined by ItsThatNova  //
+// Complementary Base by EminGT    //
 /////////////////////////////////////
 
 //Common//
@@ -14,7 +15,15 @@ noperspective in vec2 texCoord;
 #include "/lib/pipelineSettings.glsl"
 
 //Common Variables//
+#if WORLD_BLUR > 0 && WORLD_BLUR == 2 && WB_DOF_FOCUS == 0
+    uniform float centerDepthSmooth;
+#endif
+
 vec2 view = vec2(viewWidth, viewHeight);
+
+#if WORLD_BLUR > 0
+    const bool colortex3MipmapEnabled = true;
+#endif
 
 #if defined MC_ANISOTROPIC_FILTERING || COLORED_LIGHTING > 0 || WORLD_SPACE_REFLECTIONS > 0 && COLORED_LIGHTING == 0
     #define ANY_ERROR_MESSAGE
@@ -37,15 +46,158 @@ vec2 view = vec2(viewWidth, viewHeight);
     #define SHADOWDISTANCE_ACT_ERROR
 #endif
 
-#if WORLD_SPACE_REFLECTIONS > 0 && COLORED_LIGHTING == 0
-    #define WSR_MISSING_ACT_ERROR
-#endif
+// WSR no longer requires ACT — the dependency check has been removed.
+// WSR-only mode runs the scene voxelization without the colored lighting floodfill.
 
 #if WORLD_SPACE_REFLECTIONS_INTERNAL > 0
     #include "/lib/voxelization/SSBOs/clearSSBOs.glsl"
 #endif
 
 //Common Functions//
+float GetLinearDepth(float depth) {
+    return (2.0 * near) / (far + near - depth * (far - near));
+}
+
+
+#if WORLD_BLUR > 0
+    float GetWorldBlurCoC(float z1, float lViewPos0, float sunFactor) {
+        if (z1 < 0.56) return 0.0;
+
+        #if WORLD_BLUR == 1 // Distance Blur
+            #ifdef OVERWORLD
+                float dbMult;
+                if (isEyeInWater == 0) {
+                    dbMult = mix(WB_DB_NIGHT_I, WB_DB_DAY_I, sunFactor * eyeBrightnessM);
+                    dbMult = mix(dbMult, WB_DB_RAIN_I, rainFactor * eyeBrightnessM);
+                } else dbMult = WB_DB_WATER_I;
+            #elif defined NETHER
+                float dbMult = WB_DB_NETHER_I;
+            #elif defined END
+                float dbMult = WB_DB_END_I;
+            #endif
+            float blurDistance = max(lViewPos0 - WB_DB_START, 0.0);
+            float coc = clamp(blurDistance * 0.001, 0.0, 0.1) * dbMult * 0.03;
+        #elif WORLD_BLUR == 2 // Depth Of Field
+            #if WB_DOF_FOCUS >= 0
+                #if WB_DOF_FOCUS == 0
+                    float centerDepthSmoothWb = centerDepthSmooth;
+                #else
+                    float centerDepthSmoothWb = (far * (WB_DOF_FOCUS - near)) / (WB_DOF_FOCUS * (far - near));
+                #endif
+                float coc = max(abs(z1 - centerDepthSmoothWb) * 0.125 * WB_DOF_I - 0.0001, 0.0);
+            #elif WB_DOF_FOCUS == -1
+                float coc = clamp(abs(lViewPos0 * 0.005 - pow2(vsBrightness)), 0.0, 0.1) * WB_DOF_I * 0.03;
+            #endif
+        #endif
+
+        coc = coc / sqrt(coc * coc + 0.1);
+
+        #ifdef WB_FOV_SCALED
+            coc *= gbufferProjection[1][1] * 0.8;
+        #endif
+
+        return coc;
+    }
+
+    void ApplyWorldBlurPostTAA(inout vec3 color, vec2 uv) {
+        float z1 = texelFetch(depthtex1, texelCoord, 0).r;
+        float z0 = texelFetch(depthtex0, texelCoord, 0).r;
+
+        vec3 upVecWb = normalize(gbufferModelView[1].xyz);
+        const vec2 sunRotationDataWb = vec2(cos(sunPathRotation * 0.01745329251994), -sin(sunPathRotation * 0.01745329251994));
+        #ifdef OVERWORLD
+            float angWb = fract(timeAngle - 0.25);
+            angWb = (angWb + (cos(angWb * 3.14159265358979) * -0.5 + 0.5 - angWb) / 3.0) * 6.28318530717959;
+            vec3 sunVecWb = normalize((gbufferModelView * vec4(vec3(-sin(angWb), cos(angWb) * sunRotationDataWb) * 2000.0, 1.0)).xyz);
+        #elif defined END
+            vec3 sunVecWb = normalize((gbufferModelView * vec4(vec3(0.0, sunRotationDataWb * 2000.0), 1.0)).xyz);
+        #else
+            vec3 sunVecWb = vec3(0.0);
+        #endif
+        float SdotUWb = dot(sunVecWb, upVecWb);
+        float sunFactorWb = SdotUWb < 0.0 ? clamp(SdotUWb + 0.375, 0.0, 0.75) / 0.75 : clamp(SdotUWb + 0.03125, 0.0, 0.0625) / 0.0625;
+
+        vec4 screenPos = vec4(uv, z0, 1.0);
+        vec4 viewPos = gbufferProjectionInverse * (screenPos * 2.0 - 1.0);
+        viewPos /= viewPos.w;
+        float lViewPos = length(viewPos.xyz);
+
+        #if defined DISTANT_HORIZONS && defined NETHER
+            float z0DH = texelFetch(dhDepthTex, texelCoord, 0).r;
+            vec4 screenPosDH = vec4(uv, z0DH, 1.0);
+            vec4 viewPosDH = dhProjectionInverse * (screenPosDH * 2.0 - 1.0);
+            viewPosDH /= viewPosDH.w;
+            lViewPos = min(lViewPos, length(viewPosDH.xyz));
+        #endif
+
+        float coc = GetWorldBlurCoC(z1, lViewPos, sunFactorWb);
+        if (coc * 0.5 <= 1.0 / max(viewWidth, viewHeight)) return;
+
+        vec2 dofScale = vec2(1.0, viewHeight / viewWidth);
+        #ifdef WB_ANAMORPHIC
+            dofScale *= vec2(0.5, 1.5);
+        #endif
+
+        float centerLinear = max(GetLinearDepth(z0) * far, 0.001);
+        float depthTolerance = max(1.25, centerLinear * 0.018) + coc * far * 0.3;
+        float lod = max(log2(viewHeight * aspectRatio * coc * 0.65 / 320.0), 0.0);
+
+        vec2 offsets[18] = vec2[18](
+            vec2( 0.0    ,  0.25  ),
+            vec2(-0.2165 ,  0.125 ),
+            vec2(-0.2165 , -0.125 ),
+            vec2( 0.0    , -0.25  ),
+            vec2( 0.2165 , -0.125 ),
+            vec2( 0.2165 ,  0.125 ),
+            vec2( 0.0    ,  0.5   ),
+            vec2(-0.25   ,  0.433 ),
+            vec2(-0.433  ,  0.25  ),
+            vec2(-0.5    ,  0.0   ),
+            vec2(-0.433  , -0.25  ),
+            vec2(-0.25   , -0.433 ),
+            vec2( 0.0    , -0.5   ),
+            vec2( 0.25   , -0.433 ),
+            vec2( 0.433  , -0.25  ),
+            vec2( 0.5    ,  0.0   ),
+            vec2( 0.433  ,  0.25  ),
+            vec2( 0.25   ,  0.433 )
+        );
+
+        vec3 blurAccum = color;
+        float weightSum = 1.0;
+
+        #ifdef WB_CHROMATIC
+            vec2 chromaticScale = uv - 0.5;
+            chromaticScale = sign(chromaticScale) * sqrt(abs(chromaticScale));
+            chromaticScale *= vec2(1.0, viewHeight / viewWidth);
+            vec2 aberration = (15.0 / vec2(viewWidth, viewHeight)) * chromaticScale * coc;
+        #endif
+
+        for (int i = 0; i < 18; i++) {
+            vec2 sampleCoord = uv + offsets[i] * coc * 0.00775 * dofScale;
+            float sampleLinear = GetLinearDepth(texture2D(depthtex0, sampleCoord).r) * far;
+            float depthDelta = abs(sampleLinear - centerLinear);
+            float depthWeight = 1.0 - clamp(depthDelta / depthTolerance, 0.0, 1.0);
+            depthWeight *= depthWeight;
+            if (depthWeight < 0.0001) continue;
+
+            #ifndef WB_CHROMATIC
+                vec3 sampleColor = texture2DLod(colortex3, sampleCoord, lod).rgb;
+            #else
+                vec3 sampleColor = vec3(
+                    texture2DLod(colortex3, sampleCoord + aberration, lod).r,
+                    texture2DLod(colortex3, sampleCoord             , lod).g,
+                    texture2DLod(colortex3, sampleCoord - aberration, lod).b
+                );
+            #endif
+            blurAccum += sampleColor * depthWeight;
+            weightSum += depthWeight;
+        }
+
+        color = blurAccum / weightSum;
+    }
+#endif
+
 #if IMAGE_SHARPENING > 0
     vec2 viewD = 1.0 / vec2(viewWidth, viewHeight);
 
@@ -124,30 +276,15 @@ void main() {
 
     vec3 color = texture2D(colortex3, texCoordM).rgb;
 
+    #if WORLD_BLUR > 0
+        ApplyWorldBlurPostTAA(color, texCoordM);
+    #endif
+
     #if CHROMA_ABERRATION > 0
         vec2 scale = vec2(1.0, viewHeight / viewWidth);
         vec2 aberration = (texCoordM - 0.5) * (2.0 / vec2(viewWidth, viewHeight)) * scale * CHROMA_ABERRATION;
         color.rb = vec2(texture2D(colortex3, texCoordM + aberration).r, texture2D(colortex3, texCoordM - aberration).b);
     #endif
-
-    #if IMAGE_SHARPENING > 0
-        SharpenImage(color, texCoordM);
-    #endif
-
-    /*ivec2 boxOffsets[8] = ivec2[8](
-        ivec2( 1, 0),
-        ivec2( 0, 1),
-        ivec2(-1, 0),
-        ivec2( 0,-1),
-        ivec2( 1, 1),
-        ivec2( 1,-1),
-        ivec2(-1, 1),
-        ivec2(-1,-1)
-    );
-
-    for (int i = 0; i < 8; i++) {
-        color = max(color, texelFetch(colortex3, texelCoord + boxOffsets[i], 0).rgb);
-    }*/
 
     #ifdef OPTIFINE_AF_ERROR
         #include "/lib/textRendering/error_optifine_af.glsl"

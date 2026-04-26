@@ -1,5 +1,6 @@
 /////////////////////////////////////
-// Complementary Shaders by EminGT //
+// Nova Reimagined by ItsThatNova  //
+// Complementary Base by EminGT    //
 /////////////////////////////////////
 
 //Common//
@@ -64,37 +65,11 @@ uniform sampler2D snowBiomeMap;
 uniform sampler2D snowBiomeMeta;
 
 float sampleSnowBiomeWater(vec3 pos) {
-    vec4 meta = texelFetch(snowBiomeMeta, ivec2(0), 0);
-    if (meta.a < 0.5) return 0.0;
-    float size = pow(2.0, meta.r * 5.0 + 5.0);
-    vec3 worldPos = pos + cameraPosition;
-    ivec2 chunkCoord = ivec2(floor(worldPos.xz / 16.0));
-    ivec2 tc = ivec2(mod(vec2(chunkCoord), size));
-    float snowCurrent = texelFetch(snowBiomeMap, tc, 0).r;
-
-    float snowPX = texelFetch(snowBiomeMap, ivec2(mod(vec2(chunkCoord + ivec2( 1, 0)), size)), 0).r;
-    float snowNX = texelFetch(snowBiomeMap, ivec2(mod(vec2(chunkCoord + ivec2(-1, 0)), size)), 0).r;
-    float snowPZ = texelFetch(snowBiomeMap, ivec2(mod(vec2(chunkCoord + ivec2( 0, 1)), size)), 0).r;
-    float snowNZ = texelFetch(snowBiomeMap, ivec2(mod(vec2(chunkCoord + ivec2( 0,-1)), size)), 0).r;
-
-    float maxNeighbour = max(max(snowPX, snowNX), max(snowPZ, snowNZ));
-    if (maxNeighbour <= snowCurrent) return snowCurrent;
-
-    float noise1 = texture2DLod(noisetex, worldPos.xz / 32.0, 0.0).r;
-    float noise2 = texture2DLod(noisetex, worldPos.xz / 16.0 + vec2(0.3, 0.7), 0.0).r;
-    float noise  = noise1 * 0.65 + noise2 * 0.35;
-
-    float overdrawFrac = (4.0 + noise * 6.0) / 16.0;
-
-    vec2  chunkFrac = fract(worldPos.xz / 16.0);
-    float proximity = 0.0;
-    if (snowPX > snowCurrent) proximity = max(proximity, clamp((1.0 - (1.0 - chunkFrac.x) / overdrawFrac), 0.0, 1.0) * (snowPX - snowCurrent));
-    if (snowNX > snowCurrent) proximity = max(proximity, clamp((1.0 - chunkFrac.x         / overdrawFrac), 0.0, 1.0) * (snowNX - snowCurrent));
-    if (snowPZ > snowCurrent) proximity = max(proximity, clamp((1.0 - (1.0 - chunkFrac.y) / overdrawFrac), 0.0, 1.0) * (snowPZ - snowCurrent));
-    if (snowNZ > snowCurrent) proximity = max(proximity, clamp((1.0 - chunkFrac.y         / overdrawFrac), 0.0, 1.0) * (snowNZ - snowCurrent));
-
-    proximity = floor(clamp(proximity, 0.0, 1.0) * 4.0) / 4.0;
-    return min(1.0, snowCurrent + proximity);
+    // Snow does not accumulate on water surfaces — water freezes into ice which
+    // is handled separately. Previously this function appeared to work by reading
+    // from incorrect texels that happened to return zero; the correct fix is to
+    // explicitly return no snow for water.
+    return 0.0;
 }
 
 #ifdef TAA

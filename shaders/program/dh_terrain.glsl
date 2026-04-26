@@ -1,5 +1,6 @@
 /////////////////////////////////////
-// Complementary Shaders by EminGT //
+// Nova Reimagined by ItsThatNova  //
+// Complementary Base by EminGT    //
 /////////////////////////////////////
 
 //Common//
@@ -68,6 +69,281 @@ mat4 gbufferProjectionInverse = dhProjectionInverse;
     #undef DH_TERRAIN
 #endif
 
+#ifdef DH_MAT_TEXTURES
+uniform sampler2D dhLodGrassTex1;
+uniform sampler2D dhLodGrassTex2;
+uniform sampler2D dhLodGrassTex3;
+uniform sampler2D dhLodGrassTex4;
+uniform sampler2D dhLodGrassTex5;
+uniform sampler2D dhLodGrassTex6;
+uniform sampler2D dhLodGrassTex7;
+uniform sampler2D dhLodGrassTex8;
+uniform sampler2D ssdhSeasonMeta;
+uniform sampler2D ssdhSeasonPhase;
+uniform sampler2D dhLodSnowTex;
+uniform sampler2D dhLodDirtTex;
+uniform sampler2D dhLodStoneTex;
+uniform sampler2D dhLodDeepslateTex;
+uniform sampler2D dhLodSandTex;
+
+vec2 DhRepeatUv(vec2 uv) {
+    return fract(uv);
+}
+
+vec3 SampleDhTri(sampler2D texSampler, vec3 worldPos, vec3 worldNormal, float scale) {
+    vec3 blend = pow(abs(normalize(worldNormal)), vec3(4.0));
+    blend /= max(dot(blend, vec3(1.0)), 0.0001);
+
+    vec2 uvX = DhRepeatUv(worldPos.zy / scale);
+    vec2 uvY = DhRepeatUv(worldPos.xz / scale);
+    vec2 uvZ = DhRepeatUv(worldPos.xy / scale);
+
+    vec3 tx = texture2D(texSampler, uvX).rgb;
+    vec3 ty = texture2D(texSampler, uvY).rgb;
+    vec3 tz = texture2D(texSampler, uvZ).rgb;
+
+    return tx * blend.x + ty * blend.y + tz * blend.z;
+}
+
+vec3 SampleDhTopBiased(sampler2D texSampler, vec3 worldPos, vec3 worldNormal, float scale) {
+    vec3 tri = SampleDhTri(texSampler, worldPos, worldNormal, scale);
+    vec3 top = texture2D(texSampler, DhRepeatUv(worldPos.xz / scale)).rgb;
+    float topBlend = smoothstep(0.30, 0.80, clamp(worldNormal.y, 0.0, 1.0));
+    return mix(tri, top, topBlend);
+}
+
+float DhGrassHash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+
+float DhGrassVariantNoise(vec2 worldXZ) {
+    vec2 p = worldXZ / DH_GRASS_VARIANT_PATCH_SCALE;
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+
+    float a = DhGrassHash(i);
+    float b = DhGrassHash(i + vec2(1.0, 0.0));
+    float c = DhGrassHash(i + vec2(0.0, 1.0));
+    float d = DhGrassHash(i + vec2(1.0, 1.0));
+
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+vec2 DhGrassRotateUv(vec2 uv, float rotIndex) {
+    if (rotIndex < 0.5) return uv;
+    else if (rotIndex < 1.5) return vec2(uv.y, 1.0 - uv.x);
+    else if (rotIndex < 2.5) return vec2(1.0 - uv.x, 1.0 - uv.y);
+    else return vec2(1.0 - uv.y, uv.x);
+}
+
+vec2 DhGrassVariantUv(vec2 worldXZ, float scale, vec2 cellSeed, float variantIdx) {
+    vec2 uvBase = worldXZ / scale;
+
+    float ox = DhGrassHash(cellSeed + vec2(11.3 + variantIdx * 1.7, 2.1));
+    float oy = DhGrassHash(cellSeed + vec2(3.7, 17.9 + variantIdx * 2.3));
+    float rot = floor(DhGrassHash(cellSeed + vec2(23.1 + variantIdx, 29.7)) * 4.0);
+
+    vec2 uv = fract(uvBase + vec2(ox, oy) * 8.0);
+    return DhGrassRotateUv(uv, rot);
+}
+
+vec3 SampleDhGrassVariantByIndex(float idx, vec2 uv) {
+    if      (idx < 0.5) return texture2D(dhLodGrassTex1, uv).rgb;
+    else if (idx < 1.5) return texture2D(dhLodGrassTex2, uv).rgb;
+    else if (idx < 2.5) return texture2D(dhLodGrassTex3, uv).rgb;
+    else if (idx < 3.5) return texture2D(dhLodGrassTex4, uv).rgb;
+    else if (idx < 4.5) return texture2D(dhLodGrassTex5, uv).rgb;
+    else if (idx < 5.5) return texture2D(dhLodGrassTex6, uv).rgb;
+    else if (idx < 6.5) return texture2D(dhLodGrassTex7, uv).rgb;
+    else                return texture2D(dhLodGrassTex8, uv).rgb;
+}
+
+vec3 SampleDhGrassTop(vec2 worldXZ, float scale) {
+    vec2 primaryCell = floor(worldXZ / DH_GRASS_VARIANT_PATCH_SCALE);
+    float primaryIdx = floor(DhGrassHash(primaryCell + vec2(0.13, 0.71)) * 8.0);
+
+    vec2 secondaryScale = vec2(DH_GRASS_VARIANT_PATCH_SCALE * 1.85);
+    vec2 secondaryCell = floor((worldXZ + vec2(DH_GRASS_VARIANT_PATCH_SCALE * 0.5)) / secondaryScale);
+    float secondaryIdx = floor(DhGrassHash(secondaryCell + vec2(7.91, 3.27)) * 8.0);
+    if (secondaryIdx == primaryIdx) {
+        secondaryIdx = mod(primaryIdx + 3.0, 8.0);
+    }
+
+    vec2 uvA = DhGrassVariantUv(worldXZ, scale, primaryCell, primaryIdx);
+    vec2 uvB = DhGrassVariantUv(worldXZ, scale, secondaryCell + vec2(19.0, 37.0), secondaryIdx);
+
+    vec3 primaryTex = SampleDhGrassVariantByIndex(primaryIdx, uvA);
+    vec3 secondaryTex = SampleDhGrassVariantByIndex(secondaryIdx, uvB);
+
+    float blendField = DhGrassVariantNoise(worldXZ * 0.65 + vec2(31.7, -14.2));
+    float secondaryWeight = 0.18 + 0.22 * smoothstep(0.30, 0.72, blendField);
+
+    return mix(primaryTex, secondaryTex, secondaryWeight);
+}
+
+vec3 SampleDhGrassHybrid(vec3 worldPos, vec3 worldNormal, float scale) {
+    vec3 side = SampleDhTri(dhLodDirtTex, worldPos, worldNormal, scale);
+    vec3 top  = SampleDhGrassTop(worldPos.xz, scale);
+    float topBlend = smoothstep(0.35, 0.82, clamp(worldNormal.y, 0.0, 1.0));
+    return mix(side, top, topBlend);
+}
+
+vec3 DhAdjustMaterialTex(vec3 texColor, int materialId) {
+    float lift = 1.0;
+
+    #ifdef DH_BLOCK_SNOW
+        if (materialId == DH_BLOCK_SNOW) {
+            lift = DH_MAT_EXP_SNOW;
+        } else
+    #endif
+    if (materialId == DH_BLOCK_DIRT) {
+        lift = DH_MAT_EXP_DIRT;
+    } else if (materialId == DH_BLOCK_STONE) {
+        lift = DH_MAT_EXP_STONE;
+    } else if (materialId == DH_BLOCK_DEEPSLATE) {
+        lift = DH_MAT_EXP_DEEPSLATE;
+    } else if (materialId == DH_BLOCK_SAND) {
+        lift = DH_MAT_EXP_SAND;
+    }
+
+    return clamp(clamp(texColor, 0.0, 1.0) * lift, 0.0, 2.0);
+}
+
+vec4 DhSeasonMeta() {
+    return texture2D(ssdhSeasonMeta, vec2(0.5)).rgba;
+}
+
+float DhGrassSeasonTintStrength(vec4 seasonMeta) {
+    return clamp(
+        seasonMeta.r * DH_GRASS_TINT_SPRING_I +
+        seasonMeta.g * DH_GRASS_TINT_SUMMER_I +
+        seasonMeta.b * DH_GRASS_TINT_AUTUMN_I +
+        seasonMeta.a * DH_GRASS_TINT_WINTER_I,
+        0.0, 1.0
+    );
+}
+
+float DhGrassSeasonHueShift(vec4 seasonMeta) {
+    return seasonMeta.r * DH_GRASS_HUE_SPRING +
+           seasonMeta.g * DH_GRASS_HUE_SUMMER +
+           seasonMeta.b * DH_GRASS_HUE_AUTUMN +
+           seasonMeta.a * DH_GRASS_HUE_WINTER;
+}
+
+float DhGrassSeasonSaturation(vec4 seasonMeta) {
+    return max(
+        seasonMeta.r * DH_GRASS_SAT_SPRING +
+        seasonMeta.g * DH_GRASS_SAT_SUMMER +
+        seasonMeta.b * DH_GRASS_SAT_AUTUMN +
+        seasonMeta.a * DH_GRASS_SAT_WINTER,
+        0.0
+    );
+}
+
+float DhGrassSeasonExposure(vec4 seasonMeta) {
+    return max(
+        seasonMeta.r * DH_MAT_EXP_GRASS_SPRING +
+        seasonMeta.g * DH_MAT_EXP_GRASS_SUMMER +
+        seasonMeta.b * DH_MAT_EXP_GRASS_AUTUMN +
+        seasonMeta.a * DH_MAT_EXP_GRASS_WINTER,
+        0.0
+    );
+}
+
+vec4 DhPhaseMeta() {
+    return texture2D(ssdhSeasonPhase, vec2(0.5)).rgba;
+}
+
+int DhSeasonIndex(vec4 seasonMeta) {
+    if (seasonMeta.r > 0.5) return 0;
+    if (seasonMeta.g > 0.5) return 1;
+    if (seasonMeta.b > 0.5) return 2;
+    return 3;
+}
+
+int DhPhaseIndex(vec4 phaseMeta) {
+    if (phaseMeta.r > 0.5) return 0;
+    if (phaseMeta.g > 0.5) return 1;
+    return 2;
+}
+
+float DhGrassPhaseHueShift(int seasonIdx, int phaseIdx) {
+    if (seasonIdx == 0) {
+        if (phaseIdx == 0) return DH_GRASS_HUE_EARLY_SPRING;
+        if (phaseIdx == 1) return DH_GRASS_HUE_MID_SPRING;
+        return DH_GRASS_HUE_LATE_SPRING;
+    } else if (seasonIdx == 1) {
+        if (phaseIdx == 0) return DH_GRASS_HUE_EARLY_SUMMER;
+        if (phaseIdx == 1) return DH_GRASS_HUE_MID_SUMMER;
+        return DH_GRASS_HUE_LATE_SUMMER;
+    } else if (seasonIdx == 2) {
+        if (phaseIdx == 0) return DH_GRASS_HUE_EARLY_AUTUMN;
+        if (phaseIdx == 1) return DH_GRASS_HUE_MID_AUTUMN;
+        return DH_GRASS_HUE_LATE_AUTUMN;
+    } else {
+        if (phaseIdx == 0) return DH_GRASS_HUE_EARLY_WINTER;
+        if (phaseIdx == 1) return DH_GRASS_HUE_MID_WINTER;
+        return DH_GRASS_HUE_LATE_WINTER;
+    }
+}
+
+float DhGrassPhaseSaturation(int seasonIdx, int phaseIdx) {
+    if (seasonIdx == 0) {
+        if (phaseIdx == 0) return DH_GRASS_SAT_EARLY_SPRING;
+        if (phaseIdx == 1) return DH_GRASS_SAT_MID_SPRING;
+        return DH_GRASS_SAT_LATE_SPRING;
+    } else if (seasonIdx == 1) {
+        if (phaseIdx == 0) return DH_GRASS_SAT_EARLY_SUMMER;
+        if (phaseIdx == 1) return DH_GRASS_SAT_MID_SUMMER;
+        return DH_GRASS_SAT_LATE_SUMMER;
+    } else if (seasonIdx == 2) {
+        if (phaseIdx == 0) return DH_GRASS_SAT_EARLY_AUTUMN;
+        if (phaseIdx == 1) return DH_GRASS_SAT_MID_AUTUMN;
+        return DH_GRASS_SAT_LATE_AUTUMN;
+    } else {
+        if (phaseIdx == 0) return DH_GRASS_SAT_EARLY_WINTER;
+        if (phaseIdx == 1) return DH_GRASS_SAT_MID_WINTER;
+        return DH_GRASS_SAT_LATE_WINTER;
+    }
+}
+
+vec3 DhApplyGrassHueSat(vec3 color, float hueShift, float satMul) {
+    vec3 hsv = rgb2hsv(clamp(color, 0.0, 1.0));
+    hsv.x = fract(hsv.x + hueShift + 1.0);
+    hsv.y = clamp(hsv.y * satMul, 0.0, 1.0);
+    return clamp(hsv2rgb(hsv), 0.0, 2.0);
+}
+
+vec3 DhSeasonalizeGrassTexture(vec3 texColor, vec3 dhBaseColor) {
+    vec4 seasonMeta = DhSeasonMeta();
+    vec4 phaseMeta = DhPhaseMeta();
+    int seasonIdx = DhSeasonIndex(seasonMeta);
+    int phaseIdx = DhPhaseIndex(phaseMeta);
+    float tintStrength = DhGrassSeasonTintStrength(seasonMeta);
+    float dhLum = max(dot(dhBaseColor, vec3(0.299, 0.587, 0.114)), 0.0001);
+    vec3 dhChroma = clamp(dhBaseColor / dhLum, 0.55, 1.45);
+
+    float texLum = max(dot(texColor, vec3(0.299, 0.587, 0.114)), 0.0001);
+    vec3 seasonized = clamp(dhChroma * texLum, 0.0, 2.0);
+    vec3 tinted = mix(texColor, seasonized, tintStrength);
+    tinted = DhApplyGrassHueSat(tinted, DhGrassSeasonHueShift(seasonMeta), DhGrassSeasonSaturation(seasonMeta));
+    tinted *= DhGrassSeasonExposure(seasonMeta);
+
+    return DhApplyGrassHueSat(tinted, DhGrassPhaseHueShift(seasonIdx, phaseIdx), DhGrassPhaseSaturation(seasonIdx, phaseIdx));
+}
+
+vec3 ApplyDhProjectedTexture(vec3 baseColor, vec3 texColor, float strength, int materialId) {
+    vec3 texTint = DhAdjustMaterialTex(texColor, materialId);
+
+    if (materialId == DH_BLOCK_GRASS) {
+        texTint = DhSeasonalizeGrassTexture(texTint, baseColor);
+    }
+
+    return mix(baseColor, texTint, clamp(strength, 0.0, 1.0));
+}
+#endif
+
 //Program//
 void main() {
     vec4 color = vec4(glColor.rgb, 1.0);
@@ -92,11 +368,15 @@ void main() {
         atmColorMult = GetAtmColorMult();
     #endif
 
+    vec3 playerPosAlt = ViewToPlayer(viewPos); // AMD has problems with vertex playerPos and DH
+    float lengthCylinder = max(length(playerPosAlt.xz), abs(playerPosAlt.y));
+
     bool noSmoothLighting = false, noDirectionalShading = false, noVanillaAO = false, centerShadowBias = false;
     int subsurfaceMode = 0;
     float smoothnessG = 0.0, smoothnessD = 0.0, highlightMult = 1.0, emission = 0.0, snowFactor = 1.0, snowMinNdotU = 0.0;
     vec3 normalM = normal, geoNormal = normal, shadowMult = vec3(1.0);    
     vec3 worldGeoNormal = normalize(ViewToPlayer(geoNormal * 10000.0));
+    vec3 worldPos = playerPos + cameraPosition;
     
     if (mat == DH_BLOCK_LEAVES) {
         #include "/lib/materials/specificMaterials/terrain/leaves.glsl"
@@ -108,13 +388,64 @@ void main() {
         emission = 1.5;
     }
 
+    #ifdef DH_MAT_TEXTURES
+        {
+            float texStrength = 1.0;
+
+            {
+                vec3 texColor = vec3(1.0);
+                bool applyTex = false;
+
+                #ifdef DH_TEX_GRASS
+                if (!applyTex && mat == DH_BLOCK_GRASS) {
+                    texColor = SampleDhGrassHybrid(worldPos, worldGeoNormal, DH_MAT_TEX_SCALE);
+                    applyTex = true;
+                }
+                #endif
+                #ifdef DH_TEX_SNOW
+                #ifdef DH_BLOCK_SNOW
+                if (!applyTex && mat == DH_BLOCK_SNOW) {
+                    texColor = SampleDhTopBiased(dhLodSnowTex, worldPos, worldGeoNormal, DH_MAT_TEX_SCALE);
+                    applyTex = true;
+                }
+                #endif
+                #endif
+                #ifdef DH_TEX_DIRT
+                if (!applyTex && mat == DH_BLOCK_DIRT) {
+                    texColor = SampleDhTri(dhLodDirtTex, worldPos, worldGeoNormal, DH_MAT_TEX_SCALE);
+                    applyTex = true;
+                }
+                #endif
+                #ifdef DH_TEX_STONE
+                if (!applyTex && mat == DH_BLOCK_STONE) {
+                    texColor = SampleDhTri(dhLodStoneTex, worldPos, worldGeoNormal, DH_MAT_TEX_SCALE);
+                    applyTex = true;
+                }
+                #endif
+                #ifdef DH_TEX_DEEPSLATE
+                if (!applyTex && mat == DH_BLOCK_DEEPSLATE) {
+                    texColor = SampleDhTri(dhLodDeepslateTex, worldPos, worldGeoNormal, DH_MAT_TEX_SCALE);
+                    applyTex = true;
+                }
+                #endif
+                #ifdef DH_TEX_SAND
+                if (!applyTex && mat == DH_BLOCK_SAND) {
+                    texColor = SampleDhTopBiased(dhLodSandTex, worldPos, worldGeoNormal, DH_MAT_TEX_SCALE);
+                    applyTex = true;
+                }
+                #endif
+
+                if (applyTex) {
+                    color.rgb = ApplyDhProjectedTexture(color.rgb, texColor, texStrength, mat);
+                }
+            }
+        }
+    #endif
+
     #ifdef SNOWY_WORLD
         DoSnowyWorld(color, smoothnessG, highlightMult, smoothnessD, emission,
                      playerPos, lmCoord, snowFactor, snowMinNdotU, NdotU, subsurfaceMode);
     #endif
-
-    vec3 playerPosAlt = ViewToPlayer(viewPos); // AMD has problems with vertex playerPos and DH
-    float lengthCylinder = max(length(playerPosAlt.xz), abs(playerPosAlt.y));
 
     #ifdef ANY_SURFACE_SNOW
         DoSurfaceSnow(color, smoothnessG, highlightMult, smoothnessD, emission,

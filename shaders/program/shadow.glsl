@@ -1,5 +1,6 @@
 /////////////////////////////////////
-// Complementary Shaders by EminGT //
+// Nova Reimagined by ItsThatNova  //
+// Complementary Base by EminGT    //
 /////////////////////////////////////
 
 //Common//
@@ -220,7 +221,7 @@ flat out vec4 glColor;
 #endif
 
 //Pipeline Constants//
-#if COLORED_LIGHTING_INTERNAL > 0
+#ifdef VOXELIZATION_ACTIVE
     #extension GL_ARB_shader_image_load_store : enable
 #endif
 
@@ -228,7 +229,7 @@ flat out vec4 glColor;
 attribute vec4 mc_Entity;
 attribute vec4 mc_midTexCoord;
 
-#if COLORED_LIGHTING_INTERNAL > 0
+#ifdef VOXELIZATION_ACTIVE
     attribute vec3 at_midBlock;
 #endif
 
@@ -241,10 +242,10 @@ vec2 lmCoord;
     #ifdef PUDDLE_VOXELIZATION
         writeonly uniform uimage2D puddle_img;
     #endif
+#endif
 
-    #if WORLD_SPACE_REFLECTIONS_INTERNAL > 0
-        writeonly uniform uimage3D wsr_img;
-    #endif
+#if WORLD_SPACE_REFLECTIONS_INTERNAL > 0
+    writeonly uniform uimage3D wsr_img;
 #endif
 
 //Common Functions//
@@ -262,10 +263,10 @@ vec2 lmCoord;
     #ifdef PUDDLE_VOXELIZATION
         #include "/lib/voxelization/puddleVoxelization.glsl"
     #endif
+#endif
 
-    #if WORLD_SPACE_REFLECTIONS_INTERNAL > 0
-        #include "/lib/voxelization/reflectionVoxelization.glsl"
-    #endif
+#if WORLD_SPACE_REFLECTIONS_INTERNAL > 0
+    #include "/lib/voxelization/reflectionVoxelization.glsl"
 #endif
 
 //Program//
@@ -307,11 +308,13 @@ void main() {
         position.y += 0.015 * max0(length(position.xyz) - 50.0);
     }
 
-    #if COLORED_LIGHTING_INTERNAL > 0
+    #ifdef VOXELIZATION_ACTIVE
         if (gl_VertexID % 4 == 0) {
-            UpdateVoxelMap(mat);
-            #ifdef PUDDLE_VOXELIZATION
-                UpdatePuddleVoxelMap(mat);
+            #if COLORED_LIGHTING_INTERNAL > 0
+                UpdateVoxelMap(mat);
+                #ifdef PUDDLE_VOXELIZATION
+                    UpdatePuddleVoxelMap(mat);
+                #endif
             #endif
             #if WORLD_SPACE_REFLECTIONS_INTERNAL > 0
                 vec3 normal = mat3(shadowModelViewInverse) * gl_NormalMatrix * gl_Normal;

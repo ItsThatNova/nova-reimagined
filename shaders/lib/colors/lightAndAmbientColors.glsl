@@ -7,7 +7,25 @@
         #else
             vec3 noonClearLightColor = vec3(0.4, 0.75, 1.3); //light shaft color
         #endif
-        vec3 noonClearAmbientColor = pow(skyColor, vec3(0.75)) * 0.85;
+        // Derive ambient from a rain-compensated skyColor. Vanilla darkens the skyColor
+        // uniform during rain and pushes it toward black in storms. Using raw skyColor
+        // here would make clearAmbientColor already storm-dark before the intensity
+        // slider applies — doubling the darkening. We mirror the skyColors.glsl approach:
+        // floor the sqrt to a clear-sky minimum, mixing toward raw based on invRainFactor^2.
+        // The floor is gated by eyeBrightnessM so it only activates where the player has
+        // actual sky access. Underground, skyColor is naturally ~0 (no sky), and applying
+        // the floor there would inject spurious ambient light into caves during rain.
+        // Biome sky tint: at BIOME_CLEAR_SKY_I = 1.0 vanilla tinting, 0.0 = desaturated to
+        // luminance (no biome hue shift), above 1.0 = amplified deviation. The rain path that
+        // follows (rainFloorStrength) is unaffected — it has its own compensation logic.
+        // Two declarations rather than declare-then-assign: GLSL forbids assignment statements
+        // at file scope (only declarations with initialisers are legal here).
+        vec3 neutralSkySqrtForAmb = vec3(0.63, 0.67, 0.73);
+        vec3 skyColorSqrtForAmbRaw = sqrt(max(skyColor, vec3(0.0)));
+        vec3 skyColorSqrtForAmb = max(mix(neutralSkySqrtForAmb, skyColorSqrtForAmbRaw, BIOME_CLEAR_SKY_I), vec3(0.0));
+        float rainFloorStrength = (1.0 - invRainFactor * invRainFactor) * eyeBrightnessM;
+        vec3 skyColorForAmb = pow(mix(skyColorSqrtForAmb, max(skyColorSqrtForAmb, vec3(0.63, 0.67, 0.73)), rainFloorStrength), vec3(2.0));
+        vec3 noonClearAmbientColor = pow(skyColorForAmb, vec3(0.75)) * 0.85;
 
         #ifndef COMPOSITE1
             vec3 sunsetClearLightColor = pow(vec3(0.64, 0.45, 0.3), vec3(1.5 + invNoonFactor)) * 5.0; //ground and cloud color
@@ -25,39 +43,23 @@
         #endif
         vec3 nightClearAmbientColor   = 0.9 * vec3(0.09, 0.12, 0.17) * (1.55 + vsBrightness * 0.77);
 
-        // Biome-specific colour shifts — always active, scaled by BIOME_WEATHER_COLOR_I.
-        // At 0.0 snowy/dry biomes get no extra light colour modification.
-        vec3 drlcSnowM = inSnowy * vec3(-0.06, 0.0, 0.04)  * BIOME_WEATHER_COLOR_I;
-        vec3 drlcDryM  = inDry   * vec3(0.01, -0.035, -0.06) * BIOME_WEATHER_COLOR_I;
-        // No rain-specific direct light colour shift — controlled via Warmth sliders.
-        vec3 drlcRainM = vec3(0.0);
-
-        // Base rain light and ambient colors — unchanged from original Style 1.
-        vec3 dayRainLightColor   = vec3(0.21, 0.16, 0.13) * 0.85 + noonFactor * vec3(0.0, 0.02, 0.06)
-                                 + drlcRainM + drlcSnowM + drlcDryM;
-        vec3 dayRainAmbientColor = vec3(0.2, 0.2, 0.25) * (1.8 + 0.5 * vsBrightness);
-
-        vec3 nightRainLightColor   = vec3(0.03, 0.035, 0.05) * (0.5 + 0.5 * vsBrightness);
-        vec3 nightRainAmbientColor = vec3(0.16, 0.20, 0.3) * (0.75 + 0.6 * vsBrightness);
-
+        // Clear-weather intensity scalars are folded into the mix() blend declarations
+        // below rather than applied as assignments — GLSL does not permit assignment
+        // statements at file scope, only declarations. Folding them here keeps each
+        // time-of-day fully independent: sunsetClearAmbientColor is derived from
+        // noonClearAmbientColor above, so we never scale noonClearAmbientColor itself
+        // (which would corrupt the dusk derivation). Instead both are scaled at the
+        // point of blending where they are used as separate independent inputs.
         #ifndef COMPOSITE1
-            float noonFactorDM = noonFactor; //ground and cloud factor
+            float noonFactorDM = noonFactor; //ground and cloud color factor
         #else
             float noonFactorDM = noonFactor * noonFactor; //light shaft factor
         #endif
-        vec3 dayLightColor   = mix(sunsetClearLightColor, noonClearLightColor, noonFactorDM);
-        vec3 dayAmbientColor = mix(sunsetClearAmbientColor, noonClearAmbientColor, noonFactorDM);
+        vec3 dayLightColor   = mix(sunsetClearLightColor * CLEAR_DUSK_LIGHT_INTENSITY,     noonClearLightColor * CLEAR_DAY_LIGHT_INTENSITY,     noonFactorDM);
+        vec3 dayAmbientColor = mix(sunsetClearAmbientColor * CLEAR_DUSK_AMBIENT_INTENSITY, noonClearAmbientColor * CLEAR_DAY_AMBIENT_INTENSITY, noonFactorDM);
 
-        vec3 clearLightColor   = mix(nightClearLightColor, dayLightColor, sunVisibility2);
-        vec3 clearAmbientColor = mix(nightClearAmbientColor, dayAmbientColor, sunVisibility2);
-
-        float rainShadowVisReduce = 0.0
-            #ifdef SUN_MOON_DURING_RAIN
-                + (0.2 * inSnowy + 0.2 * inDry) * BIOME_WEATHER_COLOR_I
-            #else
-                + 0.4
-            #endif
-        ;
+        vec3 clearLightColor   = mix(nightClearLightColor * CLEAR_NIGHT_LIGHT_INTENSITY,     dayLightColor,   sunVisibility2);
+        vec3 clearAmbientColor = mix(nightClearAmbientColor * CLEAR_NIGHT_AMBIENT_INTENSITY, dayAmbientColor, sunVisibility2);
 
         // Time-of-day weights: blend between night, dawn/dusk, and day.
         // duskWeight peaks when sun is up but not near noon (sunrise/sunset).
@@ -69,6 +71,7 @@
         float thunderFactor = GetThunderFactor();
 
         // Warmth multipliers blended between rain and storm per time-of-day.
+        // vec3(w, 1.0, 2.0-w): at w=1.0 neutral, below 1.0 cools, above 1.0 warms.
         float lightWarmthDayV   = mix(RAIN_DAY_LIGHT_WARMTH,   STORM_DAY_LIGHT_WARMTH,   thunderFactor);
         float lightWarmthDuskV  = mix(RAIN_DUSK_LIGHT_WARMTH,  STORM_DUSK_LIGHT_WARMTH,  thunderFactor);
         float lightWarmthNightV = mix(RAIN_NIGHT_LIGHT_WARMTH, STORM_NIGHT_LIGHT_WARMTH, thunderFactor);
@@ -83,28 +86,28 @@
         vec3 ambWarmthDusk  = vec3(ambWarmthDuskV,  1.0, 2.0 - ambWarmthDuskV);
         vec3 ambWarmthNight = vec3(ambWarmthNightV, 1.0, 2.0 - ambWarmthNightV);
 
-        // Blend rain and storm intensity values.
+        // Intensity: time-of-day-weighted scalar, blended between rain and storm.
         float lightIntensity = mix(
-            rainDayWeight * RAIN_DAY_LIGHT_INTENSITY + rainDuskWeight * RAIN_DUSK_LIGHT_INTENSITY + rainNightWeight * RAIN_NIGHT_LIGHT_INTENSITY,
-            rainDayWeight * STORM_DAY_LIGHT_INTENSITY + rainDuskWeight * STORM_DUSK_LIGHT_INTENSITY + rainNightWeight * STORM_NIGHT_LIGHT_INTENSITY,
+            rainDayWeight * RAIN_DAY_LIGHT_INTENSITY   + rainDuskWeight * RAIN_DUSK_LIGHT_INTENSITY   + rainNightWeight * RAIN_NIGHT_LIGHT_INTENSITY,
+            rainDayWeight * STORM_DAY_LIGHT_INTENSITY  + rainDuskWeight * STORM_DUSK_LIGHT_INTENSITY  + rainNightWeight * STORM_NIGHT_LIGHT_INTENSITY,
             thunderFactor);
 
         float ambIntensity = mix(
-            rainDayWeight * RAIN_DAY_AMBIENT_INTENSITY + rainDuskWeight * RAIN_DUSK_AMBIENT_INTENSITY + rainNightWeight * RAIN_NIGHT_AMBIENT_INTENSITY,
+            rainDayWeight * RAIN_DAY_AMBIENT_INTENSITY  + rainDuskWeight * RAIN_DUSK_AMBIENT_INTENSITY  + rainNightWeight * RAIN_NIGHT_AMBIENT_INTENSITY,
             rainDayWeight * STORM_DAY_AMBIENT_INTENSITY + rainDuskWeight * STORM_DUSK_AMBIENT_INTENSITY + rainNightWeight * STORM_NIGHT_AMBIENT_INTENSITY,
             thunderFactor);
 
-        vec3 rainLightColor = lightIntensity * (
-            (lightWarmthDay   * mix(nightRainLightColor, dayRainLightColor * (1.0 - rainShadowVisReduce), sunVisibility2) * 2.5) * rainDayWeight +
-            (lightWarmthDusk  * mix(nightRainLightColor, dayRainLightColor * (1.0 - rainShadowVisReduce), sunVisibility2) * 2.5) * rainDuskWeight +
-            (lightWarmthNight * nightRainLightColor * 2.5) * rainNightWeight);
+        // Rain/storm colors are derived from the clear-weather baseline.
+        // Intensity sliders are multipliers: 1.0 = same as clear weather, 0.5 = half brightness.
+        // Warmth is blended per time-of-day then applied as a hue tilt on top of the clear color.
+        // No separate rain base colors — weather is expressed entirely as a departure from clear.
+        vec3 lightWarmthBlended = lightWarmthDay * rainDayWeight + lightWarmthDusk * rainDuskWeight + lightWarmthNight * rainNightWeight;
+        vec3 ambWarmthBlended   = ambWarmthDay   * rainDayWeight + ambWarmthDusk   * rainDuskWeight + ambWarmthNight   * rainNightWeight;
 
-        vec3 rainAmbientColor = ambIntensity * (
-            (ambWarmthDay   * mix(nightRainAmbientColor, dayRainAmbientColor * (1.0 + rainShadowVisReduce), sunVisibility2)) * rainDayWeight +
-            (ambWarmthDusk  * mix(nightRainAmbientColor, dayRainAmbientColor * (1.0 + rainShadowVisReduce), sunVisibility2)) * rainDuskWeight +
-            (ambWarmthNight * nightRainAmbientColor) * rainNightWeight);
+        vec3 rainLightColor   = lightIntensity * lightWarmthBlended * clearLightColor;
+        vec3 rainAmbientColor = ambIntensity   * ambWarmthBlended   * clearAmbientColor;
 
-        vec3 lightColor   = mix(clearLightColor, rainLightColor, rainFactor);
+        vec3 lightColor   = mix(clearLightColor,   rainLightColor,   rainFactor);
         vec3 ambientColor = mix(clearAmbientColor, rainAmbientColor, rainFactor);
     #elif defined NETHER
         vec3 lightColor   = vec3(0.0);

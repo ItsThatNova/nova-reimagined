@@ -1,6 +1,7 @@
-//////////////////////////////////
-// Complementary Base by EminGT //
-//////////////////////////////////
+/////////////////////////////////////
+// Nova Reimagined by ItsThatNova  //
+// Complementary Base by EminGT    //
+/////////////////////////////////////
 
 //Common//
 #include "/lib/common.glsl"
@@ -250,12 +251,6 @@ void main() {
     sunVec = GetSunVector();
 
     if (normal != normal) normal = -upVec; // Mod Fix: Fixes Better Nether Fireflies
-
-    #ifdef IPBR
-        /*if (blockEntityId == 5024) { // End Portal, End Gateway
-            gl_Position.z -= 0.002;
-        }*/
-    #endif
 
     #if defined GENERATED_NORMALS || defined COATED_TEXTURES || defined POM
         if (blockEntityId == 5008) { // Chest

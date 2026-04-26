@@ -1,5 +1,6 @@
 /////////////////////////////////////
-// Complementary Shaders by EminGT //
+// Nova Reimagined by ItsThatNova  //
+// Complementary Base by EminGT    //
 /////////////////////////////////////
 
 //Common//
@@ -218,7 +219,23 @@ void main() {
         #endif
 
         if (doVolumetricLight) {
-            volumetricEffect = GetVolumetricLight(color, vlFactorM, translucentMult, lViewPos, lViewPos1, nViewPos, VdotL, VdotU, texCoord, z0, z1, dither);
+            #ifdef OVERWORLD
+                if (eyeBrightnessM < 0.05) {
+                    // Camera is underground — no sky light reaches the lens so the
+                    // march would produce an invisible result. Skip the shadow map
+                    // sampling entirely. At the corner pixel, decay vlFactorM so the
+                    // scene-aware intensity system drains correctly rather than
+                    // freezing at its last above-ground value.
+                    #if LIGHTSHAFT_BEHAVIOUR == 1 && SHADOW_QUALITY >= 1
+                        if (viewWidth + viewHeight - gl_FragCoord.x - gl_FragCoord.y < 1.5)
+                            vlFactorM = max(vlFactorM - OSIEBCA * 2.0, 0.0);
+                    #endif
+                } else {
+                    volumetricEffect = GetVolumetricLight(color, vlFactorM, translucentMult, lViewPos, lViewPos1, nViewPos, VdotL, VdotU, texCoord, z0, z1, dither);
+                }
+            #else
+                volumetricEffect = GetVolumetricLight(color, vlFactorM, translucentMult, lViewPos, lViewPos1, nViewPos, VdotL, VdotU, texCoord, z0, z1, dither);
+            #endif
         }
     #endif
 

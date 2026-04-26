@@ -178,11 +178,17 @@ vec4 getShadedReflection(ivec3 voxelPos, vec3 oldPlayerPos, vec3 playerPos, vec3
 
     vec3 centerPlayerPos = floor(playerPos + cameraPosition + normal * 0.01) - cameraPosition + 0.5;
     vec3 playerPosM = mix(centerPlayerPos, playerPos, (AO - 0.8) / 0.2);
-    vec3 voxelPosM = SceneToVoxel(playerPosM);
-         voxelPosM = clamp01(voxelPosM / vec3(voxelVolumeSize));
-    vec4 lightVolume = GetLightVolume(voxelPosM);
-         lightVolume = max(lightVolume, vec4(0.000001));
-    vec3 specialLighting = 0.8 * pow(GetLuminance(lightVolume.rgb), 0.25) * DoLuminanceCorrection(pow(lightVolume.rgb, vec3(0.3)));
+
+    #if COLORED_LIGHTING_INTERNAL > 0
+        vec3 voxelPosM = SceneToVoxel(playerPosM);
+             voxelPosM = clamp01(voxelPosM / vec3(voxelVolumeSize));
+        vec4 lightVolume = GetLightVolume(voxelPosM);
+             lightVolume = max(lightVolume, vec4(0.000001));
+        vec3 specialLighting = 0.8 * pow(GetLuminance(lightVolume.rgb), 0.25) * DoLuminanceCorrection(pow(lightVolume.rgb, vec3(0.3)));
+    #else
+        // WSR-only: no coloured light volume. Drive block light from lightmap only.
+        vec3 specialLighting = vec3(0.8 * faceData.lightmap.x);
+    #endif
     if (noSmoothLighting == true) specialLighting *= 0.6;
 
     vec3 minLighting = 0.8 * sqrt(GetMinimumLighting(faceData.lightmap.y));
@@ -333,11 +339,15 @@ vec4 getWSR(vec3 playerPos, vec3 normalMR, vec3 nViewPosR, float RVdotU, float R
                         float lightMult = 0.0;
                     #endif
 
-                    vec3 voxelPosM = SceneToVoxel(vec3(0.0));
-                        voxelPosM = clamp01(voxelPosM / vec3(voxelVolumeSize));
-                    vec4 lightVolume = GetLightVolume(voxelPosM);
-                        lightVolume = max(lightVolume, vec4(0.000001));
-                    vec3 specialLighting = pow(GetLuminance(lightVolume.rgb), 0.25) * DoLuminanceCorrection(pow(lightVolume.rgb, vec3(0.25)));
+                    #if COLORED_LIGHTING_INTERNAL > 0
+                        vec3 voxelPosM = SceneToVoxel(vec3(0.0));
+                            voxelPosM = clamp01(voxelPosM / vec3(voxelVolumeSize));
+                        vec4 lightVolume = GetLightVolume(voxelPosM);
+                            lightVolume = max(lightVolume, vec4(0.000001));
+                        vec3 specialLighting = pow(GetLuminance(lightVolume.rgb), 0.25) * DoLuminanceCorrection(pow(lightVolume.rgb, vec3(0.25)));
+                    #else
+                        vec3 specialLighting = vec3(0.8 * lmCoord.x);
+                    #endif
 
                     #if HELD_LIGHTING_MODE >= 1
                         vec3 heldLighting = GetHeldLighting(playerPos, vec3(999999.0), 0.0);

@@ -18,6 +18,10 @@
         vec3 glColorM = vec3(0.43, 0.6, 0.8);
     #endif
 
+    #if WATER_SURFACE_I != 100
+        glColorM *= WATER_SURFACE_I * 0.01;
+    #endif
+
     #if WATER_STYLE < 3 && !defined DH_WATER
         // Above 1.0: reduce exponent from pow2 toward linear for more visible pattern
         // Below 1.0: blend from pow2 toward flat neutral to reduce pattern without darkening
@@ -43,6 +47,9 @@
         color.rgb = pow2(color.rgb) * vec3(2.3, 3.5, 3.1) * 0.9;
     #else
         color.rgb = vec3(0.13, 0.2, 0.27);
+    #endif
+    #if WATER_SURFACE_I != 100
+        color.rgb *= WATER_SURFACE_I * 0.01;
     #endif
 #endif
 

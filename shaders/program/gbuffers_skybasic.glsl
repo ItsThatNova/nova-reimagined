@@ -1,5 +1,6 @@
 /////////////////////////////////////
-// Complementary Shaders by EminGT //
+// Nova Reimagined by ItsThatNova  //
+// Complementary Base by EminGT    //
 /////////////////////////////////////
 
 //Common//
@@ -81,7 +82,16 @@ void main() {
         float dither = Bayer8(gl_FragCoord.xy);
 
         color.rgb = GetSky(VdotU, VdotS, dither, true, false);
-        color.rgb *= mix(1.0, WEATHER_SKY_BRIGHTNESS, rainFactor);
+        // Clear-weather sky brightness blended across time of day, fading to the
+        // per-time-of-day weather brightness as rain/storm increases.
+        float clearSkyBrightness = mix(
+            CLEAR_NIGHT_SKY_BRIGHTNESS,
+            mix(CLEAR_DUSK_SKY_BRIGHTNESS, CLEAR_DAY_SKY_BRIGHTNESS, noonFactor),
+            sunVisibility2);
+        float rainSkyBrightness  = mix(RAIN_NIGHT_SKY_BRIGHTNESS,  mix(RAIN_DUSK_SKY_BRIGHTNESS,  RAIN_DAY_SKY_BRIGHTNESS,  noonFactor), sunVisibility2);
+        float stormSkyBrightness = mix(STORM_NIGHT_SKY_BRIGHTNESS, mix(STORM_DUSK_SKY_BRIGHTNESS, STORM_DAY_SKY_BRIGHTNESS, noonFactor), sunVisibility2);
+        float weatherSkyBrightness = mix(rainSkyBrightness, stormSkyBrightness, GetThunderFactor());
+        color.rgb *= mix(clearSkyBrightness, weatherSkyBrightness, rainFactor);
 
         #ifdef ATM_COLOR_MULTS
             color.rgb *= GetAtmColorMult();

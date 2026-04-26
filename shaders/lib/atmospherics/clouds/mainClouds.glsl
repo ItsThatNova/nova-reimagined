@@ -136,12 +136,16 @@ vec4 GetClouds(inout float cloudLinearDepth, float skyFade, vec3 cameraPosOffset
         clouds.rgb += nightNebula * 0.2;
     #endif
 
-    if (clouds.a > 0.0 && rainFactor > 0.0) {
+    if (clouds.a > 0.0) {
         float thunderFactor = GetThunderFactor();
         float bfNightWeight = 1.0 - sunVisibility2;
         float bfDuskWeight  = sunVisibility2 * (1.0 - noonFactor);
         float bfDayWeight   = sunVisibility2 * noonFactor;
-        float cloudBrightness = mix(
+        float clearCloudBrightness =
+            bfDayWeight   * CLEAR_DAY_CLOUD_BRIGHTNESS  +
+            bfDuskWeight  * CLEAR_DUSK_CLOUD_BRIGHTNESS +
+            bfNightWeight * CLEAR_NIGHT_CLOUD_BRIGHTNESS;
+        float weatherCloudBrightness = mix(
             bfDayWeight   * RAIN_DAY_CLOUD_BRIGHTNESS  +
             bfDuskWeight  * RAIN_DUSK_CLOUD_BRIGHTNESS +
             bfNightWeight * RAIN_NIGHT_CLOUD_BRIGHTNESS,
@@ -149,7 +153,7 @@ vec4 GetClouds(inout float cloudLinearDepth, float skyFade, vec3 cameraPosOffset
             bfDuskWeight  * STORM_DUSK_CLOUD_BRIGHTNESS +
             bfNightWeight * STORM_NIGHT_CLOUD_BRIGHTNESS,
             thunderFactor);
-        clouds.rgb *= mix(1.0, cloudBrightness, rainFactor);
+        clouds.rgb *= mix(clearCloudBrightness, weatherCloudBrightness, rainFactor);
     }
 
     return clouds;

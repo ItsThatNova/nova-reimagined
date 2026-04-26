@@ -1,5 +1,6 @@
 /////////////////////////////////////
-// Complementary Shaders by EminGT //
+// Nova Reimagined by ItsThatNova  //
+// Complementary Base by EminGT    //
 /////////////////////////////////////
 
 //Common//
@@ -19,14 +20,16 @@ layout (local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
 	const ivec3 workGroups = ivec3(24, 12, 24);
 #elif COLORED_LIGHTING_INTERNAL == 256
 	const ivec3 workGroups = ivec3(32, 16, 32);
+#elif COLORED_LIGHTING_INTERNAL == 320
+	const ivec3 workGroups = ivec3(40, 20, 40);
 #elif COLORED_LIGHTING_INTERNAL == 384
 	const ivec3 workGroups = ivec3(48, 24, 48);
 #elif COLORED_LIGHTING_INTERNAL == 512
 	const ivec3 workGroups = ivec3(64, 32, 64);
+#elif COLORED_LIGHTING_INTERNAL == 640
+	const ivec3 workGroups = ivec3(80, 32, 80);
 #elif COLORED_LIGHTING_INTERNAL == 768
 	const ivec3 workGroups = ivec3(96, 32, 96);
-#elif COLORED_LIGHTING_INTERNAL == 1024
-	const ivec3 workGroups = ivec3(128, 32, 128);
 #endif
 
 #ifdef OPTIMIZATION_ACT_SHARED_MEMORY
